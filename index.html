@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Питбайк пердит — КИРИКИ & ГАЗЯВА</title>
+    <title>Питбайк Вилли — КИРИКИ & ГАЗЯВА</title>
     <!-- Telegram Web App SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -121,7 +121,7 @@
             <!-- Счёт и комбо -->
             <div class="flex flex-col gap-1.5">
                 <div class="glass-hud rounded-2xl px-3.5 py-2 shadow-xl">
-                    <div class="text-[9px] uppercase tracking-widest text-amber-400 font-black">ОЧКИ</div>
+                    <div class="text-[9px] uppercase tracking-widest text-amber-400 font-black">Очки вилли</div>
                     <div class="flex items-baseline gap-1.5">
                         <span id="scoreDisplay" class="font-russo text-2xl text-white tabular-nums leading-none">0</span>
                         <span id="comboBadge" class="hidden text-[11px] font-black px-1.5 py-0.5 rounded-md bg-amber-400 text-black">x1.0</span>
@@ -178,8 +178,9 @@
         <div id="balanceMeterWrap" class="absolute top-24 left-1/2 -translate-x-1/2 z-20 w-[72%] opacity-0 transition-opacity duration-150 pointer-events-none">
             <div class="glass-hud rounded-full p-1 shadow-2xl">
                 <div class="relative h-3.5 w-full bg-stone-900 rounded-full overflow-hidden">
-                    <div class="absolute top-0 bottom-0 left-[46%] w-[28%] bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500"></div>
-                    <div class="absolute top-0 bottom-0 right-0 w-[18%] bg-rose-600"></div>
+                    <!-- Узкая зелёная зона идеального баланса (42°–54° при шкале до 80°) -->
+                    <div class="absolute top-0 bottom-0 left-[52.5%] w-[15%] bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500"></div>
+                    <div class="absolute top-0 bottom-0 right-0 w-[22%] bg-rose-600"></div>
                     <div id="balanceNeedle" class="absolute top-0 bottom-0 w-2.5 bg-white rounded-full shadow-[0_0_10px_#fff]" style="left: 10%;"></div>
                 </div>
             </div>
@@ -1170,36 +1171,38 @@
         });
 
         /**
-         * ГЕОМЕТРИЯ И ФИЗИКА (ВКЛЮЧАЯ ЯМЫ И ТРАМПЛИНЫ)
+         * ГЕОМЕТРИЯ И ФИЗИКА (ЭТАП 1: КОМПАКТНЫЙ МАСШТАБ, ТОЛЬКО ЛУЖИ И ХАРДКОРНЫЙ БАЛАНС)
          */
         function getGroundY() {
             return height * 0.72;
         }
 
         function getBikeScreenX() {
-            return width * 0.25;
+            // Сдвигаем питбайк левее (18% экрана вместо 25%), чтобы открыть обзор дороги впереди
+            return width * 0.18;
         }
 
         function getBikeScale() {
-            return Math.max(1.18, Math.min(1.48, width / 290));
+            // Уменьшаем масштаб питбайка и Васяна примерно на 33% для большего пространства
+            return Math.max(0.78, Math.min(0.98, (width / 290) * 0.67));
         }
 
         function spawnHazardIfNeeded() {
             if (state.distance < state.nextHazardDist) return;
 
-            const isRamp = Math.random() < 0.36; // 36% кочка-трамплин, 64% яма с грязью
+            // Трамплины полностью убраны — спавним только лужи с грязью
             state.hazards.push({
                 worldX: state.distance + width + 220,
-                type: isRamp ? 'ramp' : 'pothole',
-                width: isRamp ? 78 : 88,
+                type: 'pothole',
+                width: 88,
                 resolved: false
             });
 
-            state.nextHazardDist = state.distance + 640 + Math.random() * 480;
+            state.nextHazardDist = state.distance + 680 + Math.random() * 520;
         }
 
         function updatePhysics(dt) {
-            // Эффект лёгкого слоу-мо при красивом пролёте ямы
+            // Эффект лёгкого слоу-мо при красивом пролёте лужи
             if (state.slowMoTimer > 0) {
                 state.slowMoTimer -= dt;
                 dt *= 0.62;
@@ -1278,43 +1281,49 @@
             state.distance += state.speed * dt;
             state.wheelRotation += (state.speed * dt) / 22;
 
-            // Физика прыжка с кочки-трамплина
+            // Физика прыжка / подброса от удара
             if (state.jumpY > 0 || state.jumpVel !== 0) {
                 state.jumpY += state.jumpVel * dt;
-                state.jumpVel -= 780 * dt; // гравитация в воздухе
+                state.jumpVel -= 820 * dt; // гравитация в воздухе
                 if (state.jumpY <= 0) {
                     state.jumpY = 0;
                     if (state.jumpVel < -140) {
                         state.suspensionCompression = Math.min(13, Math.abs(state.jumpVel) * 0.032);
                         state.cameraShake = 7;
                         triggerHaptic('impact', 'medium');
-                        showBonusPopup('+150 МЯГКОЕ ПРИЗЕМЛЕНИЕ!', 'text-emerald-300');
-                        state.score += 150 * state.combo;
                     }
                     state.jumpVel = 0;
                 }
             }
 
-            // Физика баланса вилли
-            const balancePoint = 0.92;
-            const maxSafeAngle = 1.42;
-            const gravityTorque = -Math.sin(balancePoint - state.angle) * 2.35;
+            // ХАРДКОРНАЯ ФИЗИКА БАЛАНСА ВИЛЛИ:
+            // Более тяжёлый нос при сбросе газа, резкий подрыв при перегазовке и чувствительная инерция
+            const balancePoint = 0.84; // ~48° — точка равновесия
+            const maxSafeAngle = 1.38; // ~79° — критический угол опрокидывания
+
+            // Когда газ отпущен — нос заметно тяжелее и быстрее тянет вниз; в верхней зоне сильнее заваливает назад
+            const noseDropMultiplier = state.isGas ? 1.0 : 1.55;
+            const gravityTorque = -Math.sin(balancePoint - state.angle) * 3.35 * noseDropMultiplier;
 
             let engineTorque = 0;
             if (state.isGas) {
-                const powerBand = 1.16 - (state.speed / maxSpeed) * 0.44;
-                engineTorque = 2.68 * powerBand;
+                // Резкий крутящий момент при нажатии газа — легко перекрутить на спину, если зажать
+                const powerBand = 1.24 - (state.speed / maxSpeed) * 0.36;
+                const highAngleKick = state.angle > 0.72 ? 1.18 : 1.0;
+                engineTorque = 3.85 * powerBand * highAngleKick;
             }
 
             let brakeTorque = 0;
             if (state.isBrake && state.angle > 0.02) {
-                brakeTorque = -4.75;
+                // Чёткий задний тормоз для спасения от переворота коротким тапом
+                brakeTorque = -6.1;
             }
 
-            const bumpEffect = state.jumpY === 0 ? Math.sin(state.distance * 0.04) * 0.15 : 0;
+            const bumpEffect = state.jumpY === 0 ? Math.sin(state.distance * 0.045) * 0.22 : 0;
             const angularAcc = engineTorque + gravityTorque + brakeTorque + bumpEffect;
             state.angularVel += angularAcc * dt;
-            state.angularVel *= Math.pow(0.16, dt);
+            // Меньше искусственного демпфирования — требуется живой контроль короткими тапами
+            state.angularVel *= Math.pow(0.24, dt);
             state.angle += state.angularVel * dt;
 
             if (state.angle <= 0) {
@@ -1333,7 +1342,7 @@
                 return;
             }
 
-            // Очки за вилли
+            // Очки за вилли (узкая зелёная зона идеального баланса: 42°–54°)
             const angleDeg = Math.round((state.angle * 180) / Math.PI);
             const isWheelie = angleDeg >= 16;
             const balanceWrap = document.getElementById('balanceMeterWrap');
@@ -1344,14 +1353,14 @@
                 state.wasInWheelie = true;
                 balanceWrap.style.opacity = '1';
 
-                const inSweetSpot = angleDeg >= 45 && angleDeg <= 64;
-                const isDanger = angleDeg > 68;
-                state.combo = Math.min(5.0, state.combo + (inSweetSpot ? 0.58 : 0.24) * dt);
+                const inSweetSpot = angleDeg >= 42 && angleDeg <= 54;
+                const isDanger = angleDeg > 62;
+                state.combo = Math.min(5.0, state.combo + (inSweetSpot ? 0.65 : 0.16) * dt);
 
-                const ptsPerSec = (angleDeg * 1.5 + state.speed * 0.16) * state.combo;
+                const ptsPerSec = (angleDeg * 1.55 + state.speed * 0.16) * state.combo;
                 state.score += ptsPerSec * dt;
 
-                const pct = Math.min(98, Math.max(2, (angleDeg / 82) * 100));
+                const pct = Math.min(98, Math.max(2, (angleDeg / 80) * 100));
                 document.getElementById('balanceNeedle').style.left = pct + '%';
 
                 const statusText = document.getElementById('balanceStatusText');
@@ -1359,10 +1368,10 @@
                     statusText.textContent = 'ТОРМОЗИ! СЕЙЧАС ПЕРЕВЕРНЁШЬСЯ!';
                     statusText.className = 'text-center text-xs font-black uppercase tracking-wider mt-1 text-rose-500 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]';
                 } else if (inSweetSpot) {
-                    statusText.textContent = 'КРАСАВА! БАЛАНС x' + state.combo.toFixed(1);
+                    statusText.textContent = 'ИДЕАЛ (42°-54°)! БАЛАНС x' + state.combo.toFixed(1);
                     statusText.className = 'text-center text-xs font-black uppercase tracking-wider mt-1 text-emerald-400 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]';
                 } else {
-                    statusText.textContent = 'ЗАДИРАЙ ВЫШЕ ДЛЯ КОМБО';
+                    statusText.textContent = 'ЛОВИ УГОЛ 42°–54° ТАПАМИ!';
                     statusText.className = 'text-center text-xs font-black uppercase tracking-wider mt-1 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]';
                 }
 
@@ -1370,12 +1379,12 @@
                 comboBadge.classList.remove('hidden');
             } else {
                 state.wasInWheelie = false;
-                state.combo = Math.max(1.0, state.combo - dt * 1.5);
+                state.combo = Math.max(1.0, state.combo - dt * 1.8);
                 balanceWrap.style.opacity = '0';
                 comboBadge.classList.add('hidden');
             }
 
-            // Генерация и проверка интерактивных ям и кочек
+            // Генерация и проверка луж с грязью
             spawnHazardIfNeeded();
             const bikeX = getBikeScreenX();
             const scale = getBikeScale();
@@ -1387,26 +1396,17 @@
                 const h = state.hazards[i];
                 const screenX = bikeX + (h.worldX - state.distance);
 
-                // Предупреждение, пока препятствие справа впереди
+                // Предупреждение, пока лужа справа впереди
                 if (!h.resolved && screenX > bikeX + 70 && screenX < width + 180) {
                     if (!upcomingHazard || screenX < upcomingHazard.screenX) {
                         upcomingHazard = { ...h, screenX };
                     }
                 }
 
-                // Проверка взаимодействия с байком
+                // Проверка взаимодействия с лужей
                 if (!h.resolved && screenX <= frontWheelX && screenX >= bikeX - 25) {
-                    if (h.type === 'ramp') {
-                        // Прыжок с земляной кочки-трамплина!
-                        if (state.jumpY <= 4) {
-                            h.resolved = true;
-                            state.jumpVel = 240 + (state.speed / maxSpeed) * 145;
-                            state.angularVel += 0.55; // слегка подкидывает нос вверх
-                            triggerHaptic('impact', 'medium');
-                            showBonusPopup('ТРАМПЛИН!', 'text-amber-300');
-                        }
-                    } else if (h.type === 'pothole') {
-                        // Яма с грязью: если переднее колесо поднято (вилли >= 16°) или байк в прыжке — пролетаем красиво!
+                    if (h.type === 'pothole') {
+                        // Лужа с грязью: если переднее колесо поднято (вилли >= 16°) — пролетаем красиво!
                         if (isWheelie || state.jumpY > 14) {
                             h.resolved = true;
                             const bonus = Math.round(250 * state.combo);
@@ -1414,9 +1414,9 @@
                             state.combo = Math.min(5.0, state.combo + 0.45);
                             state.slowMoTimer = 0.22;
                             triggerHaptic('notification', 'success');
-                            showBonusPopup(`+${bonus} ПРОЛЕТЕЛ ЯМУ!`, 'text-emerald-400');
+                            showBonusPopup(`+${bonus} ПРОЛЕТЕЛ ЛУЖУ!`, 'text-emerald-400');
                         } else {
-                            // Влетел на двух колёсах в яму!
+                            // Влетел на двух колёсах в лужу!
                             h.resolved = true;
                             state.suspensionCompression = 14;
                             state.cameraShake = 15;
@@ -1425,9 +1425,9 @@
                             state.jumpVel = 135; // подброс от удара
                             triggerHaptic('notification', 'error');
                             triggerMudSplatter();
-                            showBonusPopup('ВЛЕТЕЛ В ЯМУ! КОМБО СБРОШЕНО', 'text-rose-400');
+                            showBonusPopup('ВЛЕТЕЛ В ЛУЖУ! КОМБО СБРОШЕНО', 'text-rose-400');
 
-                            // Фонтан грязи из ямы
+                            // Фонтан грязи из лужи
                             for (let k = 0; k < 24; k++) {
                                 state.particles.push({
                                     x: screenX + (Math.random() - 0.5) * 30,
@@ -1450,19 +1450,13 @@
                 }
             }
 
-            // Показываем/скрываем плашку предупреждения о яме/кочке
+            // Показываем/скрываем плашку предупреждения о луже
             const warnEl = document.getElementById('hazardWarning');
             if (upcomingHazard) {
                 warnEl.classList.remove('hidden');
-                if (upcomingHazard.type === 'pothole') {
-                    document.getElementById('hazardWarningIcon').textContent = '🕳️';
-                    document.getElementById('hazardWarningTitle').textContent = 'ЯМА С ГРЯЗЬЮ!';
-                    document.getElementById('hazardWarningSub').textContent = 'ПОДНИМИ НА ЗАДНЕЕ!';
-                } else {
-                    document.getElementById('hazardWarningIcon').textContent = '⛰️';
-                    document.getElementById('hazardWarningTitle').textContent = 'КОЧКА-ТРАМПЛИН';
-                    document.getElementById('hazardWarningSub').textContent = 'ДАЙ ГАЗУ ДЛЯ ПРЫЖКА';
-                }
+                document.getElementById('hazardWarningIcon').textContent = '🕳️';
+                document.getElementById('hazardWarningTitle').textContent = 'ЛУЖА С ГРЯЗЬЮ!';
+                document.getElementById('hazardWarningSub').textContent = 'ПОДНИМИ НА ЗАДНЕЕ!';
             } else {
                 warnEl.classList.add('hidden');
             }
@@ -1637,30 +1631,24 @@
             // 3. ДЕРЕВЬЯ И БЕРЁЗЫ НА СРЕДНЕМ ПЛАНЕ (параллакс 0.34)
             const treeSpan = 2640;
             state.scenery.trees.forEach(t => {
-                const tx = ((t.x - state.distance * 0.34) % treeSpan + treeSpan) % treeSpan - 100;
-                if (tx < -90 || tx > width + 90) return;
+                const tx = ((t.x - state.distance * 0.34) % treeSpan + treeSpan) % treeSpan - 60;
+                if (tx < -60 || tx > width + 60) return;
 
-                if (t.type === 'birch') {
-                    ctx.fillStyle = locId === 'night_mayhem' ? '#94a3b8' : '#e5e5e0';
-                    ctx.fillRect(tx - 3, groundY - t.h, 6, t.h);
-                    ctx.fillStyle = '#262626';
-                    ctx.fillRect(tx - 3, groundY - t.h * 0.7, 4, 2.5);
-                    ctx.fillRect(tx, groundY - t.h * 0.45, 3, 2.5);
+                // Ствол
+                ctx.fillStyle = t.type === 'birch'
+                    ? (locId === 'night_mayhem' ? '#94a3b8' : '#e7e5e4')
+                    : (locId === 'night_mayhem' ? '#1c1917' : '#3f352c');
+                ctx.fillRect(tx - 3, horizonY - t.h * 0.65, 6, t.h * 0.65 + 14);
 
-                    ctx.fillStyle = locId === 'cloudy_village' ? '#586939' : (locId === 'golden_sunset' ? '#715d29' : '#111c18');
-                    ctx.beginPath();
-                    ctx.arc(tx, groundY - t.h + 16, 26, 0, Math.PI * 2);
-                    ctx.arc(tx - 14, groundY - t.h + 30, 20, 0, Math.PI * 2);
-                    ctx.arc(tx + 14, groundY - t.h + 28, 21, 0, Math.PI * 2);
-                    ctx.fill();
-                } else {
-                    ctx.fillStyle = '#3a2d21';
-                    ctx.fillRect(tx - 3.5, groundY - t.h, 7, t.h);
-                    ctx.fillStyle = locId === 'cloudy_village' ? '#45542d' : (locId === 'golden_sunset' ? '#5c4d24' : '#0c1512');
-                    ctx.beginPath();
-                    ctx.ellipse(tx, groundY - t.h * 0.62, 18, t.h * 0.44, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                }
+                // Крона дерева
+                ctx.fillStyle = locId === 'cloudy_village'
+                    ? (t.type === 'birch' ? '#63753d' : '#4a5c2e')
+                    : (locId === 'golden_sunset' ? '#6e5826' : '#0f1c14');
+                ctx.beginPath();
+                ctx.arc(tx, horizonY - t.h * 0.68, t.h * 0.28, 0, Math.PI * 2);
+                ctx.arc(tx - t.h * 0.14, horizonY - t.h * 0.56, t.h * 0.22, 0, Math.PI * 2);
+                ctx.arc(tx + t.h * 0.14, horizonY - t.h * 0.58, t.h * 0.23, 0, Math.PI * 2);
+                ctx.fill();
             });
 
             // 4. СТОГА СЕНА (на всех локациях, особенно в поле на закате)
@@ -1837,28 +1825,11 @@
                     ctx.ellipse(hx, groundY + 9, h.width * 0.44, 7, 0, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // Блик воды в яме
+                    // Блик воды в луже
                     ctx.fillStyle = locId === 'golden_sunset' ? 'rgba(251, 146, 60, 0.35)' : 'rgba(214, 219, 214, 0.25)';
                     ctx.beginPath();
                     ctx.ellipse(hx - 4, groundY + 8, h.width * 0.28, 3.5, 0, 0, Math.PI * 2);
                     ctx.fill();
-                } else {
-                    // Земляная кочка-трамплин
-                    ctx.fillStyle = locId === 'night_mayhem' ? '#2e261f' : '#7c6852';
-                    ctx.beginPath();
-                    ctx.moveTo(hx - h.width * 0.5, groundY + 4);
-                    ctx.quadraticCurveTo(hx + 6, groundY - 19, hx + h.width * 0.45, groundY - 15);
-                    ctx.lineTo(hx + h.width * 0.52, groundY + 4);
-                    ctx.closePath();
-                    ctx.fill();
-
-                    // Травянистый склон трамплина
-                    ctx.strokeStyle = locId === 'cloudy_village' ? '#5a6b38' : '#78622b';
-                    ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    ctx.moveTo(hx - h.width * 0.5, groundY + 3);
-                    ctx.quadraticCurveTo(hx + 6, groundY - 19, hx + h.width * 0.45, groundY - 15);
-                    ctx.stroke();
                 }
             });
 
