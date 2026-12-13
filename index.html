@@ -201,7 +201,6 @@
         <div id="balanceMeterWrap" class="absolute top-[104px] left-1/2 -translate-x-1/2 z-20 w-[72%] opacity-0 transition-opacity duration-150 pointer-events-none">
             <div class="glass-hud rounded-full p-1 shadow-2xl">
                 <div class="relative h-3.5 w-full bg-stone-900 rounded-full overflow-hidden">
-                    <!-- 44/80 = 55%, ширина (52-44)/80 = 10% -->
                     <div class="absolute top-0 bottom-0 left-[55%] w-[10%] bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500"></div>
                     <div class="absolute top-0 bottom-0 right-0 w-[22%] bg-rose-600"></div>
                     <div id="balanceNeedle" class="absolute top-0 bottom-0 w-2.5 bg-white rounded-full shadow-[0_0_10px_#fff]" style="left: 10%;"></div>
@@ -326,6 +325,7 @@
                         <div class="flex items-center gap-2 mt-0.5">
                             <span class="text-[10px] text-stone-400 font-bold">Баланс:</span>
                             <span class="text-xs font-black text-amber-300 tabular-nums">₽ <span id="garageCoinsDisplay">0</span></span>
+                            <span class="text-[10px] text-yellow-300/90 font-bold">• ★ Звёзды ТГ</span>
                         </div>
                     </div>
                     <button id="closeGarageBtn" class="px-3.5 py-2 rounded-xl bg-amber-500 text-black font-russo text-xs tracking-wider active:scale-95 transition">
@@ -450,7 +450,7 @@
 
         /**
          * =========================================================================
-         * КОНФИГУРАЦИЯ FIREBASE ДЛЯ ГЛОБАЛЬНОГО ТОПА (проект gazava)
+         * КОНФИГУРАЦИЯ FIREBASE И ОПЛАТЫ TELEGRAM STARS
          * =========================================================================
          */
         const EXTERNAL_FIREBASE_CONFIG = {
@@ -462,6 +462,11 @@
             appId: "1:185605416433:web:8a9bbcef8829d50f42d050",
             measurementId: "G-0VWZZFZXD6"
         };
+
+        // URL серверного эндпоинта, который создаёт Telegram Stars invoiceLink (currency: "XTR")
+        // Пример ответа сервера: { "invoiceLink": "https://t.me/$..." }
+
+        const STAR_SKIN_INVOICE_ENDPOINT = "https://gazavastar.onrender.com/api/create-star-invoice";
 
         /**
          * TELEGRAM MINI APP SDK И ДАННЫЕ ПОЛЬЗОВАТЕЛЯ
@@ -503,7 +508,7 @@
         }
 
         /**
-         * КАТАЛОГ СКИНОВ (7 ШТ., ВКЛЮЧАЯ КАСТОМНЫЙ ФОТО-СКИН) И 5 ЛОКАЦИЙ
+         * КАТАЛОГ СКИНОВ (ВКЛЮЧАЯ ДОНАТНЫЙ СКИН ЗА ЗВЁЗДЫ ТГ И КАСТОМНЫЙ ФОТО-СКИН)
          */
         const BIKE_SKINS = [
             {
@@ -511,6 +516,7 @@
                 name: 'КИРИКИ СТОК',
                 desc: 'Бело-синий пластик, чёрная рама',
                 price: 0,
+                starsPrice: 0,
                 swatch: ['#2563eb', '#f8fafc', '#18181b'],
                 plasticMain: '#2563eb',
                 plasticSec: '#f8fafc',
@@ -523,6 +529,7 @@
                 stickerText: '#facc15',
                 isRusty: false,
                 isPolice: false,
+                isStarExclusive: false,
                 isCustom: false
             },
             {
@@ -530,6 +537,7 @@
                 name: 'НОЧНОЙ ХИЩНИК',
                 desc: 'Чёрный карбон, кислотно-зелёные диски',
                 price: 25,
+                starsPrice: 0,
                 swatch: ['#18181b', '#22c55e', '#4ade80'],
                 plasticMain: '#18181b',
                 plasticSec: '#22c55e',
@@ -542,6 +550,7 @@
                 stickerText: '#4ade80',
                 isRusty: false,
                 isPolice: false,
+                isStarExclusive: false,
                 isCustom: false
             },
             {
@@ -549,6 +558,7 @@
                 name: 'РЫЖИЙ ЭНДУРО',
                 desc: 'Оранжевый пластик, золотые перья вилки',
                 price: 50,
+                starsPrice: 0,
                 swatch: ['#ea580c', '#ffffff', '#eab308'],
                 plasticMain: '#ea580c',
                 plasticSec: '#ffffff',
@@ -561,6 +571,7 @@
                 stickerText: '#ffffff',
                 isRusty: false,
                 isPolice: false,
+                isStarExclusive: false,
                 isCustom: false
             },
             {
@@ -568,6 +579,7 @@
                 name: 'ДЕДОВСКИЙ ХАРДКОР',
                 desc: 'Ржавый металл и синяя изолента на крыле',
                 price: 80,
+                starsPrice: 0,
                 swatch: ['#7c2d12', '#57534e', '#1d4ed8'],
                 plasticMain: '#7c2d12',
                 plasticSec: '#57534e',
@@ -580,6 +592,7 @@
                 stickerText: '#e7e5e4',
                 isRusty: true,
                 isPolice: false,
+                isStarExclusive: false,
                 isCustom: false
             },
             {
@@ -587,6 +600,7 @@
                 name: 'ЗОЛОТОЙ ВАСЯН',
                 desc: 'Чистое золото, хром и царский блеск',
                 price: 150,
+                starsPrice: 0,
                 swatch: ['#facc15', '#fef08a', '#b45309'],
                 plasticMain: '#eab308',
                 plasticSec: '#fef08a',
@@ -599,6 +613,7 @@
                 stickerText: '#fde047',
                 isRusty: false,
                 isPolice: false,
+                isStarExclusive: false,
                 isCustom: false
             },
             {
@@ -606,6 +621,7 @@
                 name: 'ДПС ПЕРЕХВАТЧИК',
                 desc: 'Бело-синий пластик и мигалка на крыле',
                 price: 250,
+                starsPrice: 0,
                 swatch: ['#f8fafc', '#1d4ed8', '#ef4444'],
                 plasticMain: '#f8fafc',
                 plasticSec: '#1d4ed8',
@@ -618,6 +634,28 @@
                 stickerText: '#ffffff',
                 isRusty: false,
                 isPolice: true,
+                isStarExclusive: false,
+                isCustom: false
+            },
+            {
+                id: 'star_gazyava',
+                name: 'ЗВЁЗДНЫЙ ГАЗЯВА',
+                desc: 'Фиолетово-золотой неон и звёздный стиль',
+                price: 0,
+                starsPrice: 50,
+                swatch: ['#7e22ce', '#facc15', '#38bdf8'],
+                plasticMain: '#7e22ce',
+                plasticSec: '#facc15',
+                fenderFront: '#6b21a8',
+                fenderRear: '#facc15',
+                forkColor: '#facc15',
+                rimColor: '#facc15',
+                hubColor: '#38bdf8',
+                stickerBg: '#1e1b4b',
+                stickerText: '#fde047',
+                isRusty: false,
+                isPolice: false,
+                isStarExclusive: true,
                 isCustom: false
             },
             {
@@ -625,6 +663,7 @@
                 name: 'СВОЙ СКИН (ФОТО)',
                 desc: 'Загрузи любую фотку на пластик байка',
                 price: 0,
+                starsPrice: 0,
                 swatch: ['#ec4899', '#8b5cf6', '#06b6d4'],
                 plasticMain: '#27272a',
                 plasticSec: '#3f3f46',
@@ -637,6 +676,7 @@
                 stickerText: '#facc15',
                 isRusty: false,
                 isPolice: false,
+                isStarExclusive: false,
                 isCustom: true
             }
         ];
@@ -718,7 +758,7 @@
             isBrake: false,
             wasInWheelie: false,
             cameraShake: 0,
-            policeDist: 38, // метры до патруля ДПС в городе
+            policeDist: 38,
             particles: [],
             speedLines: [],
             hazards: [],
@@ -740,7 +780,6 @@
             }
         };
 
-        // Подгрузка сохранённой фотографии для кастомного скина
         function loadSavedCustomSkin() {
             try {
                 const dataUrl = localStorage.getItem('pitbike_kiriki_custom_skin_img');
@@ -763,6 +802,83 @@
 
         function getActiveLocation() {
             return LOCATIONS.find(l => l.id === state.selectedLocationId) || LOCATIONS[0];
+        }
+
+        /**
+         * ПОКУПКА ДОНАТНОГО СКИНА ЗА TELEGRAM STARS (XTR)
+         */
+        let isStarPurchaseInProgress = false;
+
+        function grantPurchasedSkin(skin) {
+            if (!state.unlockedSkins.includes(skin.id)) {
+                state.unlockedSkins.push(skin.id);
+            }
+            state.selectedSkinId = skin.id;
+            persistLocalProgress();
+            triggerHaptic('notification', 'success');
+            showBonusPopup(`★ ОТКРЫТ СКИН: ${skin.name}!`, 'text-yellow-300');
+            buildGarageUI();
+            updateAllDisplays();
+            syncProfileAndScoreToCloud();
+        }
+
+        async function purchaseSkinWithTelegramStars(skin) {
+            if (isStarPurchaseInProgress) return;
+            isStarPurchaseInProgress = true;
+            buildGarageUI();
+
+            try {
+                if (!STAR_SKIN_INVOICE_ENDPOINT) {
+                    triggerHaptic('notification', 'warning');
+                    showBonusPopup('ПОДКЛЮЧИ СЧЁТ ЗВЁЗД В БОТЕ (XTR)', 'text-yellow-300');
+                    return;
+                }
+
+                const response = await fetch(STAR_SKIN_INVOICE_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        skinId: skin.id,
+                        starsAmount: skin.starsPrice,
+                        tgUserId: tgUser && tgUser.id ? tgUser.id : null,
+                        initData: tg && tg.initData ? tg.initData : ''
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Invoice request failed');
+                }
+
+                const data = await response.json();
+                const invoiceLink = data && data.invoiceLink;
+
+                if (!invoiceLink || !tg || typeof tg.openInvoice !== 'function') {
+                    throw new Error('Telegram openInvoice unavailable');
+                }
+
+                tg.openInvoice(invoiceLink, (status) => {
+                    isStarPurchaseInProgress = false;
+                    if (status === 'paid') {
+                        grantPurchasedSkin(skin);
+                    } else if (status === 'cancelled') {
+                        showBonusPopup('ОПЛАТА ЗВЁЗДАМИ ОТМЕНЕНА', 'text-stone-300');
+                        buildGarageUI();
+                    } else {
+                        showBonusPopup('ОПЛАТА НЕ ПРОШЛА', 'text-rose-400');
+                        buildGarageUI();
+                    }
+                });
+                return;
+            } catch (err) {
+                console.warn('Telegram Stars payment error:', err);
+                triggerHaptic('notification', 'error');
+                showBonusPopup('НЕ УДАЛОСЬ ОТКРЫТЬ ОПЛАТУ ★', 'text-rose-400');
+            } finally {
+                if (!STAR_SKIN_INVOICE_ENDPOINT || !tg || typeof tg.openInvoice !== 'function') {
+                    isStarPurchaseInProgress = false;
+                    buildGarageUI();
+                }
+            }
         }
 
         /**
@@ -1064,7 +1180,6 @@
                     this.engineOsc1.start();
                     this.engineOsc2.start();
 
-                    // Сирена ДПС для городского режима
                     this.sirenOsc = this.ctx.createOscillator();
                     this.sirenGain = this.ctx.createGain();
                     this.sirenOsc.type = 'triangle';
@@ -1315,19 +1430,17 @@
         resizeCanvas();
 
         /**
-         * ГЕОМЕТРИЯ И МАСШТАБ (КОМПАКТНЫЙ БАЙК + БОЛЬШЕ ПРОСТРАНСТВА)
+         * ГЕОМЕТРИЯ И МАСШТАБ
          */
         function getGroundY() {
             return height * 0.72;
         }
 
         function getBikeScreenX() {
-            // В городе сдвигаем чуть правее, чтобы слева за спиной было видно ДПС
             return isCityMode() ? width * 0.30 : width * 0.19;
         }
 
         function getBikeScale() {
-            // Уменьшенный масштаб питбайка для лучшего обзора дороги
             return Math.max(0.60, Math.min(0.76, (width / 290) * 0.51));
         }
 
@@ -1356,7 +1469,6 @@
                 });
             }
 
-            // Осенние листья для локации "Осенняя тайга"
             state.scenery.autumnLeaves = [];
             const leafColors = ['#f59e0b', '#ea580c', '#dc2626', '#eab308'];
             for (let i = 0; i < 28; i++) {
@@ -1391,7 +1503,6 @@
                 { x: 2040, kind: 'beer_kiosk', title: 'ЛАРЁК', sub: 'ПИВО • СИГАРЕТЫ', color: '#7f1d1d', accent: '#fde047' }
             ];
 
-            // Городские панельки и высотки для режима погони
             state.scenery.cityBuildings = [];
             for (let i = 0; i < 16; i++) {
                 state.scenery.cityBuildings.push({
@@ -1408,7 +1519,6 @@
                 state.scenery.streetLights.push({ x: i * 260 });
             }
 
-            // Бабушки на обочине (с реакцией на брызги грязи!)
             state.scenery.babushkas = [
                 { x: 265, scarfColor: '#991b1b', coatColor: '#3730a3', hasBag: true, waveOffset: 0.2, mudTimer: 0 },
                 { x: 860, scarfColor: '#b45309', coatColor: '#1f2937', hasBag: false, waveOffset: 1.7, mudTimer: 0 },
@@ -1474,15 +1584,17 @@
             skinsGrid.innerHTML = '';
 
             BIKE_SKINS.forEach(skin => {
-                const isUnlocked = skin.price === 0 || state.unlockedSkins.includes(skin.id);
+                const isUnlocked = (skin.price === 0 && !skin.isStarExclusive) || state.unlockedSkins.includes(skin.id);
                 const isSelected = skin.id === state.selectedSkinId;
-                const canAfford = state.coins >= skin.price;
+                const canAffordCoins = state.coins >= skin.price;
 
                 const card = document.createElement('div');
                 card.className = `text-left p-2.5 rounded-2xl border transition cursor-pointer ${
                     isSelected
                         ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
-                        : 'bg-black/45 border-white/10 hover:border-white/25'
+                        : (skin.isStarExclusive && !isUnlocked
+                            ? 'bg-purple-950/35 border-yellow-400/45 hover:border-yellow-300/80'
+                            : 'bg-black/45 border-white/10 hover:border-white/25')
                 }`;
 
                 let badgeHtml = '';
@@ -1490,8 +1602,10 @@
                     badgeHtml = '<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-black">ВЫБРАН</span>';
                 } else if (isUnlocked) {
                     badgeHtml = '<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-white/10 text-stone-300">КУПЛЕН</span>';
+                } else if (skin.isStarExclusive) {
+                    badgeHtml = `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-gradient-to-r from-yellow-400 to-amber-500 text-black">${isStarPurchaseInProgress ? '...' : `★ ${skin.starsPrice}`}</span>`;
                 } else {
-                    badgeHtml = `<span class="text-[9px] font-black px-1.5 py-0.5 rounded ${canAfford ? 'bg-emerald-500 text-black' : 'bg-rose-900/80 text-rose-200'}">₽ ${skin.price}</span>`;
+                    badgeHtml = `<span class="text-[9px] font-black px-1.5 py-0.5 rounded ${canAffordCoins ? 'bg-emerald-500 text-black' : 'bg-rose-900/80 text-rose-200'}">₽ ${skin.price}</span>`;
                 }
 
                 const customUploadBtn = skin.isCustom
@@ -1533,7 +1647,9 @@
                         if (skin.isCustom && !state.customSkinImg) {
                             document.getElementById('customSkinUpload').click();
                         }
-                    } else if (canAfford) {
+                    } else if (skin.isStarExclusive) {
+                        purchaseSkinWithTelegramStars(skin);
+                    } else if (canAffordCoins) {
                         state.coins -= skin.price;
                         state.unlockedSkins.push(skin.id);
                         state.selectedSkinId = skin.id;
@@ -1802,7 +1918,6 @@
             setScreenState('START');
         });
 
-        // Гараж
         document.getElementById('openGarageFromMenuBtn').addEventListener('click', () => {
             triggerHaptic('impact', 'light');
             buildGarageUI();
@@ -1818,7 +1933,6 @@
             document.getElementById('garageModal').classList.add('hidden');
         });
 
-        // Глобальный ТОП
         function openLeaderboard() {
             triggerHaptic('impact', 'light');
             document.getElementById('nicknameInput').value = state.nickname;
@@ -1853,7 +1967,6 @@
             });
         });
 
-        // Звук
         function handleSoundToggle() {
             audio.init();
             const muted = audio.toggleMute();
@@ -1863,7 +1976,6 @@
         document.getElementById('soundToggleBtn').addEventListener('click', handleSoundToggle);
         document.getElementById('menuSoundBtn').addEventListener('click', handleSoundToggle);
 
-        // Загрузка MP3
         document.getElementById('mp3Upload').addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (file) {
@@ -1873,7 +1985,6 @@
             }
         });
 
-        // Загрузка своей фотографии для кастомного скина (сжатие в dataURL для сохранения в localStorage)
         document.getElementById('customSkinUpload').addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (!file) return;
@@ -1912,7 +2023,6 @@
             if (state.distance < state.nextHazardDist) return;
 
             if (isCityMode()) {
-                // В городе: редкие бордюры (~22%) и шлагбаумы (~78%), широкий интервал под высокую скорость
                 const isCurb = Math.random() < 0.22;
                 state.hazards.push({
                     worldX: state.distance + width + 480,
@@ -1922,7 +2032,6 @@
                 });
                 state.nextHazardDist = state.distance + 2850 + Math.random() * 1750;
             } else {
-                // В селе: камни (отпусти газ) и лужи (без очков, только грязь на экран и бабушек)
                 const isStone = Math.random() < 0.56;
                 state.hazards.push({
                     worldX: state.distance + width + 240,
@@ -1964,12 +2073,10 @@
             const locId = state.selectedLocationId;
             const groundY = getGroundY();
 
-            // Таймер грязи на бабушках
             state.scenery.babushkas.forEach(b => {
                 if (b.mudTimer > 0) b.mudTimer = Math.max(0, b.mudTimer - dt);
             });
 
-            // Осенние листья
             if (locId === 'autumn_taiga') {
                 state.scenery.autumnLeaves.forEach(leaf => {
                     leaf.x += (leaf.vx - state.speed * 0.25) * dt;
@@ -1983,7 +2090,6 @@
                 });
             }
 
-            // Дым от горящих изб
             if (locId === 'cloudy_village' || locId === 'night_mayhem') {
                 const buildingSpan = 2350;
                 state.scenery.buildings.forEach(b => {
@@ -2005,7 +2111,6 @@
                 });
             }
 
-            // Обновление частиц
             for (let i = state.particles.length - 1; i >= 0; i--) {
                 const p = state.particles[i];
                 p.x += p.vx * dt;
@@ -2017,7 +2122,6 @@
                 if (p.life <= 0) state.particles.splice(i, 1);
             }
 
-            // Скоростные линии
             for (let i = state.speedLines.length - 1; i >= 0; i--) {
                 const sl = state.speedLines[i];
                 sl.x -= sl.speed * dt;
@@ -2025,7 +2129,6 @@
                 if (sl.life <= 0 || sl.x + sl.len < 0) state.speedLines.splice(i, 1);
             }
 
-            // Демо-поездка в главном меню
             if (state.mode !== 'PLAYING') {
                 if (state.mode === 'START') {
                     state.speed = isCityMode() ? 520 : 250;
@@ -2052,7 +2155,6 @@
             }
 
             if (state.isBrake) {
-                // В селе тормоз не стопит байк до 20 км/ч — мягкое замедление до minSpeed (~46 км/ч)
                 state.speed -= (inCity ? 320 : 175) * dt;
             }
 
@@ -2062,7 +2164,6 @@
 
             const kmh = Math.round(state.speed * (inCity ? 0.115 : 0.14));
 
-            // Скоростные эффекты в городе при высокой скорости
             if (inCity && kmh > 100 && Math.random() < 0.72) {
                 state.speedLines.push({
                     x: width + 40,
@@ -2077,7 +2178,6 @@
                 state.cameraShake = 1.6;
             }
 
-            // Прыжок / подброс
             if (state.jumpY > 0 || state.jumpVel !== 0) {
                 state.jumpY += state.jumpVel * dt;
                 state.jumpVel -= 840 * dt;
@@ -2092,9 +2192,8 @@
                 }
             }
 
-            // ХАРДКОРНАЯ ФИЗИКА БАЛАНСА (сложнее удерживать угол, узкая зона 44°–52°)
-            const balancePoint = 0.84; // ~48°
-            const maxSafeAngle = 1.38; // ~79°
+            const balancePoint = 0.84;
+            const maxSafeAngle = 1.38;
 
             const noseDropMultiplier = state.isGas ? 1.0 : 1.72;
             const gravityTorque = -Math.sin(balancePoint - state.angle) * 3.85 * noseDropMultiplier;
@@ -2111,7 +2210,6 @@
                 brakeTorque = -6.4;
             }
 
-            // Порывы ветра / неровности дороги делают баланс живым и сложным
             const windGust = Math.sin(performance.now() * 0.0042) * 0.28 + Math.cos(state.distance * 0.032) * 0.24;
             const angularAcc = engineTorque + gravityTorque + brakeTorque + windGust;
             state.angularVel += angularAcc * dt;
@@ -2134,7 +2232,6 @@
                 return;
             }
 
-            // Очки за угол и баланс (зелёная зона 44°–52°)
             const angleDeg = Math.round((state.angle * 180) / Math.PI);
             const isOnOneWheel = angleDeg >= 16;
             const balanceWrap = document.getElementById('balanceMeterWrap');
@@ -2176,15 +2273,12 @@
                 comboBadge.classList.add('hidden');
             }
 
-            // Логика бесконечной погони ДПС в городском режиме
             let policeCloseness = 0;
             if (inCity) {
-                // Базовая скорость патруля постепенно растёт, чтобы нужно было держать высокий темп
                 const policeCruiseSpeed = 980 + Math.min(460, state.distance * 0.008);
                 const deltaDist = ((state.speed - policeCruiseSpeed) * 0.022) * dt;
                 state.policeDist = Math.max(0, Math.min(85, state.policeDist + deltaDist));
 
-                // Очки за быструю езду и отрыв от ДПС
                 state.score += (state.speed * 0.045) * dt;
 
                 document.getElementById('policeDistDisplay').textContent = Math.ceil(state.policeDist) + ' м';
@@ -2205,7 +2299,6 @@
                 }
             }
 
-            // Генерация и проверка препятствий
             spawnHazardIfNeeded();
             spawnCoinsIfNeeded();
 
@@ -2230,7 +2323,6 @@
                     h.resolved = true;
 
                     if (h.type === 'stone' || h.type === 'curb') {
-                        // Камень (село) / Бордюр (город): проходится накатом БЕЗ нажатия газа
                         if (state.isGas) {
                             state.score = Math.max(0, state.score - 150);
                             state.speed = Math.max(minSpeed, state.speed * 0.58);
@@ -2245,7 +2337,6 @@
                                 'text-rose-400'
                             );
                         } else {
-                            // Успешно задоджил накатом
                             state.suspensionCompression = 5;
                             triggerHaptic('impact', 'light');
                             showBonusPopup(
@@ -2254,7 +2345,6 @@
                             );
                         }
                     } else if (h.type === 'barrier') {
-                        // Шлагбаум в городе: если на 1 колесе — удар и потеря скорости
                         if (angleDeg >= 14) {
                             state.speed = Math.max(minSpeed, state.speed * 0.48);
                             state.angle = Math.max(0, state.angle - 0.55);
@@ -2269,11 +2359,9 @@
                             showBonusPopup('ПРОСКОЧИЛ ПОД ШЛАГБАУМОМ!', 'text-emerald-400');
                         }
                     } else if (h.type === 'puddle') {
-                        // Лужа в селе: НИКАКИХ очков и бонусов — только грязь на экран и на бабушек
                         triggerMudSplatter();
                         triggerHaptic('impact', 'light');
 
-                        // Брызги грязи попадают на ближайших бабушек на фоне
                         const babSpan = 2200;
                         state.scenery.babushkas.forEach(bab => {
                             const bx = ((bab.x - state.distance * 0.84) % babSpan + babSpan) % babSpan - 120;
@@ -2301,7 +2389,6 @@
                 if (screenX < -240) state.hazards.splice(i, 1);
             }
 
-            // Проверка сбора монет ₽
             const riderMidX = bikeX + 36 * scale;
             const riderMidY = (groundY - state.jumpY) - 42 * scale - Math.sin(state.angle) * 34 * scale;
 
@@ -2340,7 +2427,6 @@
                 if (cx < -100 || c.collected) state.coinsList.splice(i, 1);
             }
 
-            // Плашка предупреждения о ближайшем препятствии
             const warnEl = document.getElementById('hazardWarning');
             if (upcomingHazard) {
                 warnEl.classList.remove('hidden');
@@ -2365,7 +2451,6 @@
                 warnEl.classList.add('hidden');
             }
 
-            // Пыль / дым из-под заднего колеса
             if (state.jumpY <= 2 && Math.random() < (state.isGas ? 0.85 : 0.3)) {
                 state.particles.push({
                     x: bikeX - 20 * scale,
@@ -2380,7 +2465,6 @@
                 });
             }
 
-            // Выхлоп и отстрелы пламени
             if (state.isGas && Math.random() < (inCity ? 0.88 : 0.72)) {
                 const exX = bikeX - Math.cos(state.angle) * 26 * scale - Math.sin(state.angle) * 35 * scale;
                 const exY = (groundY - state.jumpY) - 22 * scale + Math.sin(state.angle) * 26 * scale - Math.cos(state.angle) * 35 * scale;
@@ -2420,7 +2504,6 @@
             ctx.save();
             ctx.translate(shakeX, shakeY);
 
-            // 1. НЕБО
             const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
             if (locId === 'cloudy_village') {
                 skyGrad.addColorStop(0, '#a8aca8');
@@ -2448,7 +2531,6 @@
             ctx.fillStyle = skyGrad;
             ctx.fillRect(0, 0, width, groundY);
 
-            // Луна / звёзды / солнце
             if (locId === 'night_mayhem' || inCity) {
                 state.scenery.stars.forEach(st => {
                     const alpha = 0.35 + Math.sin(now * 0.003 + st.twinkle) * 0.35;
@@ -2486,7 +2568,6 @@
                 ctx.fill();
             }
 
-            // Облака
             state.scenery.clouds.forEach(c => {
                 const cx = ((c.x - state.distance * c.speedFactor) % (width + 320) + (width + 320)) % (width + 320) - 160;
                 const cloudGrad = ctx.createRadialGradient(cx, c.y, 10, cx, c.y, c.w * 0.65);
@@ -2507,7 +2588,6 @@
             });
 
             if (inCity) {
-                // 2А. ГОРОДСКОЙ ФОН: ПАНЕЛЬКИ, ФОНАРИ И АСФАЛЬТ
                 const citySpan = 2640;
                 state.scenery.cityBuildings.forEach(b => {
                     const bx = ((b.x - state.distance * 0.28) % citySpan + citySpan) % citySpan - 180;
@@ -2516,7 +2596,6 @@
                     ctx.fillStyle = b.tone;
                     ctx.fillRect(bx, groundY - b.h, b.w, b.h);
 
-                    // Светящиеся окна многоэтажек
                     const cols = Math.floor((b.w - 16) / 18);
                     const rows = Math.floor((b.h - 24) / 22);
                     for (let r = 0; r < rows; r++) {
@@ -2528,7 +2607,6 @@
                     }
                 });
 
-                // Городские фонарные столбы
                 const lightSpan = 2600;
                 state.scenery.streetLights.forEach(sl => {
                     const lx = ((sl.x - state.distance * 0.72) % lightSpan + lightSpan) % lightSpan - 120;
@@ -2539,7 +2617,6 @@
                     ctx.fillRect(lx - 3, topY, 6, 192);
                     ctx.fillRect(lx - 3, topY, 22, 4);
 
-                    // Свечение фонаря
                     const glow = ctx.createRadialGradient(lx + 16, topY + 6, 3, lx + 16, topY + 45, 78);
                     glow.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
                     glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
@@ -2552,13 +2629,11 @@
                     ctx.fillRect(lx + 11, topY + 3, 10, 4);
                 });
 
-                // Тротуар и бордюрная линия вдоль дороги
                 ctx.fillStyle = '#334155';
                 ctx.fillRect(0, groundY - 14, width, 14);
                 ctx.fillStyle = '#475569';
                 ctx.fillRect(0, groundY - 14, width, 4);
 
-                // Ночной городской асфальт
                 const roadGrad = ctx.createLinearGradient(0, groundY - 2, 0, height);
                 roadGrad.addColorStop(0, '#1e293b');
                 roadGrad.addColorStop(0.22, '#0f172a');
@@ -2566,7 +2641,6 @@
                 ctx.fillStyle = roadGrad;
                 ctx.fillRect(0, groundY - 2, width, height - groundY + 2);
 
-                // Белая прерывистая разметка
                 const dashSpan = 110;
                 const dashOffset = state.distance % dashSpan;
                 ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
@@ -2574,7 +2648,6 @@
                     ctx.fillRect(dx, groundY + 20, 52, 4);
                 }
             } else {
-                // 2Б. СЕЛЬСКИЕ ЛОКАЦИИ: ЛЕС, ОЗЕРО, СРУБЫ, ЛАРЬКИ, ПОЖАРЫ, БАБУШКИ, ГРУНТОВКА
                 const horizonY = groundY - 46;
                 const forestBaseColor = locId === 'cloudy_village'
                     ? '#4a5735'
@@ -2607,7 +2680,6 @@
                     ctx.fillRect(0, horizonY, width, 34);
                 }
 
-                // Деревья среднего плана
                 const treeSpan = 2640;
                 const autumnPalette = ['#d97706', '#ea580c', '#b45309'];
                 state.scenery.trees.forEach(t => {
@@ -2636,7 +2708,6 @@
                     ctx.fill();
                 });
 
-                // Стога сена
                 const haySpan = 2790;
                 state.scenery.haystacks.forEach(hs => {
                     const hx = ((hs.x - state.distance * 0.48) % haySpan + haySpan) % haySpan - 120;
@@ -2645,7 +2716,6 @@
                     drawHaystack(hx, groundY - 12, hs.w, hs.h, locId);
                 });
 
-                // Срубы, пивные ларьки и горящие избы
                 if (locId === 'cloudy_village' || locId === 'night_mayhem') {
                     const buildingSpan = 2350;
                     state.scenery.buildings.forEach(b => {
@@ -2657,7 +2727,6 @@
                     });
                 }
 
-                // Дым от горящих изб
                 state.particles.forEach(p => {
                     if (p.type !== 'house_smoke') return;
                     ctx.save();
@@ -2669,7 +2738,6 @@
                     ctx.restore();
                 });
 
-                // Деревенский жёрдочный забор
                 const railSpan = 72;
                 const railOffset = (state.distance * 0.76) % railSpan;
                 const fenceY = groundY - 11;
@@ -2692,7 +2760,6 @@
                     ctx.restore();
                 }
 
-                // Бабушки на обочине
                 if (locId !== 'golden_sunset') {
                     const babSpan = 2200;
                     state.scenery.babushkas.forEach(bab => {
@@ -2702,7 +2769,6 @@
                     });
                 }
 
-                // Деревянные столбы ЛЭП
                 const poleSpan = 2800;
                 let prevPole = null;
                 state.scenery.poles.forEach(p => {
@@ -2728,7 +2794,6 @@
                     prevPole = { x: px, y: topY };
                 });
 
-                // Трава и грунтовая колея
                 const grassGrad = ctx.createLinearGradient(0, groundY - 14, 0, height);
                 if (locId === 'cloudy_village') {
                     grassGrad.addColorStop(0, '#5a6b38');
@@ -2793,7 +2858,6 @@
                     ctx.stroke();
                 });
 
-                // Падающие осенние листья
                 if (locId === 'autumn_taiga') {
                     state.scenery.autumnLeaves.forEach(leaf => {
                         ctx.save();
@@ -2808,7 +2872,6 @@
                 }
             }
 
-            // 3. ПРЕПЯТСТВИЯ: ЛУЖИ, КАМНИ, БОРДЮРЫ И ШЛАГБАУМЫ
             const bikeX = getBikeScreenX();
             state.hazards.forEach(h => {
                 const hx = bikeX + (h.worldX - state.distance);
@@ -2852,7 +2915,6 @@
                     ctx.closePath();
                     ctx.fill();
                 } else if (h.type === 'curb') {
-                    // Городской бордюр / лежачий полицейский
                     ctx.fillStyle = '#f8fafc';
                     ctx.fillRect(hx - 24, groundY - 11, 48, 17);
                     ctx.fillStyle = '#dc2626';
@@ -2862,7 +2924,6 @@
                     ctx.lineWidth = 1.5;
                     ctx.strokeRect(hx - 24, groundY - 11, 48, 17);
                 } else if (h.type === 'barrier') {
-                    // Шлагбаум (висит на высоте поднятого переднего колеса — нужно опуститься на 2 колеса)
                     const barY = groundY - 68;
                     ctx.fillStyle = '#334155';
                     ctx.fillRect(hx + 14, groundY - 82, 10, 82);
@@ -2874,7 +2935,6 @@
                         ctx.fillRect(hx + sx, barY, 8, 10);
                     }
 
-                    // Мигающая лампа на стойке шлагбаума
                     const lampOn = Math.floor(now / 260) % 2 === 0;
                     ctx.fillStyle = lampOn ? '#ef4444' : '#7f1d1d';
                     ctx.beginPath();
@@ -2883,7 +2943,6 @@
                 }
             });
 
-            // 4. МОНЕТЫ ₽
             state.coinsList.forEach(c => {
                 if (c.collected) return;
                 const cx = bikeX + (c.worldX - state.distance);
@@ -2914,7 +2973,6 @@
                 ctx.restore();
             });
 
-            // 5. СКОРОСТНЫЕ ЛИНИИ В ГОРОДЕ
             state.speedLines.forEach(sl => {
                 ctx.strokeStyle = sl.color;
                 ctx.lineWidth = 2;
@@ -2924,7 +2982,6 @@
                 ctx.stroke();
             });
 
-            // 6. ЧАСТИЦЫ ПЫЛИ, ГРЯЗИ, ИСКР И ВЫХЛОПА
             state.particles.forEach(p => {
                 if (p.type === 'house_smoke') return;
                 ctx.save();
@@ -2936,7 +2993,6 @@
                 ctx.restore();
             });
 
-            // 7. ПАТРУЛЬНАЯ МАШИНА ДПС (ТОЛЬКО В ГОРОДСКОМ РЕЖИМЕ)
             if (inCity) {
                 const policeScreenX = bikeX - 78 - state.policeDist * 4.2;
                 if (policeScreenX > -170) {
@@ -2944,10 +3000,8 @@
                 }
             }
 
-            // 8. ПИТБАЙК «КИРИКИ» И ВАСЯН В ШАПКЕ «ВАСЬ»
             drawPitbikeAndRider(bikeX, groundY - state.jumpY);
 
-            // 9. КИНЕМАТОГРАФИЧНАЯ ВИНЬЕТКА
             const vig = ctx.createRadialGradient(width * 0.5, height * 0.5, width * 0.35, width * 0.5, height * 0.5, height * 0.65);
             vig.addColorStop(0, 'rgba(0,0,0,0)');
             vig.addColorStop(1, (locId === 'night_mayhem' || inCity) ? 'rgba(0,0,0,0.52)' : 'rgba(15,14,12,0.28)');
@@ -2957,9 +3011,6 @@
             ctx.restore();
         }
 
-        /**
-         * ОТРИСОВКА СТАРОЙ ИЗБЫ, СТОГА СЕНА, ЛАРЬКА, ПОЖАРА, БАБУШКИ И МАШИНЫ ДПС
-         */
         function drawOldIzba(x, y, b, locId) {
             const w = b.w;
             const h = b.h;
@@ -3148,7 +3199,6 @@
             ctx.arc(-2, headY, 5.5, 0, Math.PI * 2);
             ctx.fill();
 
-            // Брызги грязи на бабушке и возмущение после проезда через лужу
             if (bab.mudTimer > 0) {
                 ctx.fillStyle = '#3b2412';
                 ctx.beginPath();
@@ -3191,13 +3241,11 @@
             const bounce = Math.sin(now * 0.04) * 1.4;
             ctx.translate(0, bounce);
 
-            // Тень
             ctx.fillStyle = 'rgba(0,0,0,0.55)';
             ctx.beginPath();
             ctx.ellipse(0, 4, 62, 7, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // Свет фар вперёд
             const beam = ctx.createLinearGradient(58, -16, 210, -4);
             beam.addColorStop(0, 'rgba(254, 249, 195, 0.45)');
             beam.addColorStop(1, 'rgba(254, 249, 195, 0)');
@@ -3210,13 +3258,11 @@
             ctx.closePath();
             ctx.fill();
 
-            // Кузов (белый + синяя полоса ДПС)
             ctx.fillStyle = '#f8fafc';
             ctx.beginPath();
             ctx.roundRect(-58, -32, 118, 22, 5);
             ctx.fill();
 
-            // Крыша и стёкла
             ctx.fillStyle = '#e2e8f0';
             ctx.beginPath();
             ctx.moveTo(-36, -32);
@@ -3235,7 +3281,6 @@
             ctx.closePath();
             ctx.fill();
 
-            // Синяя полоса и надпись ДПС
             ctx.fillStyle = '#1d4ed8';
             ctx.fillRect(-58, -23, 118, 8);
             ctx.fillStyle = '#ffffff';
@@ -3243,7 +3288,6 @@
             ctx.textAlign = 'center';
             ctx.fillText('ДПС', 0, -16.5);
 
-            // Мигалка на крыше
             const isRed = Math.floor(now / 130) % 2 === 0;
             ctx.fillStyle = '#ef4444';
             ctx.fillRect(-10, -58, 10, 6);
@@ -3258,7 +3302,6 @@
             ctx.arc(isRed ? -5 : 5, -55, 42, 0, Math.PI * 2);
             ctx.fill();
 
-            // Колёса патруля
             [-36, 36].forEach(wx => {
                 ctx.fillStyle = '#09090b';
                 ctx.beginPath();
@@ -3273,9 +3316,6 @@
             ctx.restore();
         }
 
-        /**
-         * ОТРИСОВКА ПИТБАЙКА «КИРИКИ» (ВКЛЮЧАЯ КАСТОМНЫЙ ФОТО-СКИН) И ВАСЯНА
-         */
         function drawPitbikeAndRider(rearWheelX, bikeGroundY) {
             const scale = getBikeScale();
             const skin = getActiveSkin();
@@ -3286,7 +3326,6 @@
             ctx.save();
             ctx.translate(rearWheelX, rearHubY);
 
-            // Тень на земле
             const shadowY = (getGroundY() - bikeGroundY) + wheelRadius - 1;
             const shadowScale = Math.max(0.45, 1 - state.jumpY / 180);
             const shadowStretch = (60 + Math.cos(state.angle) * 40) * scale * shadowScale;
@@ -3295,7 +3334,6 @@
             ctx.ellipse(shadowStretch * 0.52, shadowY, shadowStretch, 6.5 * scale * shadowScale, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // Поворот вокруг заднего колеса
             ctx.rotate(-state.angle);
             ctx.scale(scale, scale);
 
@@ -3303,11 +3341,9 @@
             const frontHubX = wheelbase;
             const frontHubY = state.suspensionCompression * 0.6;
 
-            // Колёса
             drawDetailedWheel(0, 0, 22, state.wheelRotation, true, skin);
             drawDetailedWheel(frontHubX, frontHubY, 22, state.wheelRotation, false, skin);
 
-            // Цепь и маятник
             ctx.strokeStyle = '#27272a';
             ctx.lineWidth = 2;
             ctx.beginPath();
@@ -3325,15 +3361,13 @@
             ctx.lineTo(36, -14);
             ctx.stroke();
 
-            // Моноамортизатор
-            ctx.strokeStyle = skin.id === 'night_predator' ? '#4ade80' : '#eab308';
+            ctx.strokeStyle = skin.id === 'night_predator' ? '#4ade80' : (skin.isStarExclusive ? '#38bdf8' : '#eab308');
             ctx.lineWidth = 5;
             ctx.beginPath();
             ctx.moveTo(22, -10);
             ctx.lineTo(38, -36);
             ctx.stroke();
 
-            // Передняя вилка
             const forkTopX = wheelbase - 26;
             const forkTopY = -60 + state.suspensionCompression;
             ctx.strokeStyle = skin.forkColor;
@@ -3350,12 +3384,11 @@
             ctx.lineTo(frontHubX - 10, frontHubY - 24);
             ctx.stroke();
 
-            // Свет фары в ночных локациях и в городе
-            if (isNight) {
+            if (isNight || skin.isStarExclusive) {
                 ctx.save();
                 ctx.translate(forkTopX + 4, forkTopY + 6);
                 const beamGrad = ctx.createLinearGradient(0, 0, 230, 35);
-                beamGrad.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
+                beamGrad.addColorStop(0, skin.isStarExclusive ? 'rgba(250, 204, 21, 0.55)' : 'rgba(254, 249, 195, 0.55)');
                 beamGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
                 ctx.fillStyle = beamGrad;
                 ctx.beginPath();
@@ -3368,7 +3401,6 @@
                 ctx.restore();
             }
 
-            // Двигатель и прямоток
             ctx.fillStyle = skin.isRusty ? '#44403c' : '#3f3f46';
             ctx.beginPath();
             ctx.roundRect(26, -28, 28, 22, 4);
@@ -3401,7 +3433,6 @@
             ctx.fillRect(-10, -4, 14, 8);
             ctx.restore();
 
-            // Сиденье
             ctx.fillStyle = '#09090b';
             ctx.beginPath();
             ctx.moveTo(3, -38);
@@ -3411,7 +3442,6 @@
             ctx.closePath();
             ctx.fill();
 
-            // Вспомогательная заливка пластика (либо цвет, либо загруженное фото игрока)
             const fillPlasticShape = (fallbackColor, x, y, w, h) => {
                 if (skin.isCustom && state.customSkinImg) {
                     ctx.save();
@@ -3424,7 +3454,6 @@
                 }
             };
 
-            // Заднее крыло
             ctx.beginPath();
             ctx.moveTo(6, -37);
             ctx.lineTo(-26, -46);
@@ -3438,7 +3467,6 @@
                 ctx.fillRect(-16, -44, 7, 7);
             }
 
-            // Мини-мигалка на крыле для скина «ДПС ПЕРЕХВАТЧИК»
             if (skin.isPolice) {
                 const isRed = Math.floor(performance.now() / 140) % 2 === 0;
                 ctx.fillStyle = isRed ? '#ef4444' : '#2563eb';
@@ -3447,7 +3475,6 @@
                 ctx.fill();
             }
 
-            // Главный боковой обтекатель
             ctx.beginPath();
             ctx.moveTo(14, -34);
             ctx.lineTo(72, -52);
@@ -3456,7 +3483,6 @@
             ctx.closePath();
             fillPlasticShape(skin.plasticMain, 10, -54, 66, 34);
 
-            // Вторая вставка и наклейка «КИРИКИ» (для обычных скинов)
             if (!(skin.isCustom && state.customSkinImg)) {
                 ctx.fillStyle = skin.plasticSec;
                 ctx.beginPath();
@@ -3479,14 +3505,13 @@
                 ctx.translate(41, -35);
                 ctx.rotate(-0.24);
                 ctx.fillStyle = skin.stickerText;
-                ctx.font = '900 10.5px "Russo One", sans-serif';
+                ctx.font = '900 9.5px "Russo One", sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('КИРИКИ', 0, 0);
+                ctx.fillText(skin.isStarExclusive ? '★ ГАЗЯВА' : 'КИРИКИ', 0, 0);
                 ctx.restore();
             }
 
-            // Переднее крыло
             ctx.beginPath();
             ctx.moveTo(forkTopX + 2, forkTopY + 13);
             ctx.quadraticCurveTo(frontHubX + 10, forkTopY + 6, frontHubX + 22, forkTopY + 17);
@@ -3494,7 +3519,6 @@
             ctx.closePath();
             fillPlasticShape(skin.fenderFront, forkTopX, forkTopY + 5, 48, 18);
 
-            // Руль
             const barX = forkTopX - 2;
             const barY = forkTopY - 13;
             ctx.strokeStyle = '#18181b';
@@ -3504,7 +3528,6 @@
             ctx.lineTo(barX, barY);
             ctx.stroke();
 
-            // Васян в олимпийке и шапке «ВАСЬ»
             const riderLean = -0.1 - state.angle * 0.24;
             const hipX = 23;
             const hipY = -41;
@@ -3583,7 +3606,6 @@
 
             ctx.restore();
 
-            // Рука на руле
             const worldShoulderX = hipX + Math.cos(riderLean) * 12 - Math.sin(riderLean) * (-36);
             const worldShoulderY = hipY + Math.sin(riderLean) * 12 + Math.cos(riderLean) * (-36);
             const elbowX = (worldShoulderX + barX) * 0.5 - 3;
