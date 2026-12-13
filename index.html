@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Питбайк — КИРИКИ Edition</title>
+    <!-- Telegram Web App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&family=Russo+One&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #09090b;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Вертикальный контейнер 9:16 под телефон (на ПК центрируется как экран смартфона, на телефоне занимает 100%) */
+        #phoneViewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 500px;
+            max-height: 100dvh;
+            background: #141210;
+            overflow: hidden;
+            box-shadow: 0 0 60px rgba(0, 0, 0, 0.95);
+        }
+        @media (min-width: 520px) {
+            #phoneViewport {
+                height: min(96dvh, 890px);
+                aspect-ratio: 9 / 16;
+                border-radius: 28px;
+                border: 2px solid rgba(255, 255, 255, 0.14);
+            }
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .font-russo {
+            font-family: 'Russo One', sans-serif;
+        }
+        .glass-hud {
+            background: rgba(15, 14, 13, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+        }
+        .pedal-btn {
+            transition: transform 0.05s ease, filter 0.08s ease;
+        }
+        .pedal-btn:active, .pedal-btn.active {
+            transform: scale(0.93);
+            filter: brightness(1.25);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="phoneViewport">
+        <!-- Игровой холст -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Верхний HUD под вертикальный экран -->
+        <div id="hudTop" class="absolute top-0 left-0 right-0 z-20 px-3 pt-3 flex items-start justify-between pointer-events-none" style="padding-top: max(12px, env(safe-area-inset-top));">
+            <!-- Счёт и рекорд -->
+            <div class="flex flex-col gap-1.5">
+                <div class="glass-hud rounded-2xl px-3 py-1.5 shadow-xl">
+                    <div class="text-[9px] uppercase tracking-widest text-amber-400 font-black">Очки вилли</div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="scoreDisplay" class="font-russo text-2xl text-white tabular-nums leading-none">0</span>
+                        <span id="comboBadge" class="hidden text-[11px] font-black px-1.5 py-0.5 rounded-md bg-amber-400 text-black">x1.0</span>
+                    </div>
+                </div>
+                <div class="glass-hud rounded-xl px-2.5 py-1 flex items-center gap-1.5 self-start">
+                    <span class="text-[10px] text-stone-400 font-bold">РЕКОРД:</span>
+                    <span id="highScoreDisplay" class="text-xs font-black text-amber-400 tabular-nums">0</span>
+                </div>
+            </div>
+
+            <!-- Правый блок: MP3, Звук, Спидометр -->
+            <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
+                <div class="flex items-center gap-1.5">
+                    <label for="mp3Upload" class="glass-hud active:scale-95 transition cursor-pointer rounded-xl px-2.5 py-2 flex items-center gap-1 shadow-lg" title="Загрузить свой MP3">
+                        <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                        </svg>
+                        <span id="trackLabel" class="text-[11px] font-extrabold text-white max-w-[76px] truncate">Газява MP3</span>
+                    </label>
+                    <input type="file" id="mp3Upload" accept="audio/*" class="hidden">
+
+                    <button id="soundToggleBtn" class="glass-hud active:scale-95 transition rounded-xl p-2 shadow-lg" aria-label="Звук">
+                        <svg id="soundOnIcon" class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                        </svg>
+                        <svg id="soundOffIcon" class="w-4 h-4 text-rose-500 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="glass-hud rounded-xl px-2.5 py-1 flex items-center gap-2 text-[11px] font-black tabular-nums">
+                    <span class="text-stone-200"><span id="speedDisplay">0</span> км/ч</span>
+                    <span class="text-stone-500">|</span>
+                    <span class="text-amber-400"><span id="angleDisplay">0</span>°</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Индикатор угла вилли по центру сверху -->
+        <div id="balanceMeterWrap" class="absolute top-24 left-1/2 -translate-x-1/2 z-20 w-[72%] opacity-0 transition-opacity duration-150 pointer-events-none">
+            <div class="glass-hud rounded-full p-1 shadow-2xl">
+                <div class="relative h-3.5 w-full bg-stone-900 rounded-full overflow-hidden">
+                    <div class="absolute top-0 bottom-0 left-[46%] w-[28%] bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500"></div>
+                    <div class="absolute top-0 bottom-0 right-0 w-[18%] bg-rose-600"></div>
+                    <div id="balanceNeedle" class="absolute top-0 bottom-0 w-2.5 bg-white rounded-full shadow-[0_0_10px_#fff]" style="left: 10%;"></div>
+                </div>
+            </div>
+            <div id="balanceStatusText" class="text-center text-xs font-black uppercase tracking-wider mt-1 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">Держи угол!</div>
+        </div>
+
+        <!-- Нижние педали управления под большие пальцы (мобильный формат) -->
+        <div id="controlsOverlay" class="absolute bottom-0 left-0 right-0 z-20 px-3 pb-4 pt-2 grid grid-cols-2 gap-3 pointer-events-none" style="padding-bottom: max(16px, env(safe-area-inset-bottom));">
+            <!-- Левая кнопка: Задний тормоз -->
+            <button id="brakeBtn" class="pedal-btn pointer-events-auto h-24 rounded-3xl glass-hud border-2 border-rose-500/60 bg-gradient-to-b from-rose-900/55 to-rose-950/80 flex flex-col items-center justify-center shadow-2xl">
+                <span class="text-[10px] font-black uppercase tracking-widest text-rose-300">Сбить угол</span>
+                <span class="font-russo text-xl tracking-wide text-rose-400 drop-shadow">ТОРМОЗ</span>
+            </button>
+
+            <!-- Правая кнопка: Полный газ -->
+            <button id="gasBtn" class="pedal-btn pointer-events-auto h-24 rounded-3xl glass-hud border-2 border-amber-400/70 bg-gradient-to-b from-amber-600/45 to-amber-950/80 flex flex-col items-center justify-center shadow-2xl">
+                <span class="text-[10px] font-black uppercase tracking-widest text-amber-200">На заднее</span>
+                <span class="font-russo text-2xl tracking-wide text-amber-400 drop-shadow">ГАЗ</span>
+            </button>
+        </div>
+
+        <!-- Стартовый экран -->
+        <div id="startScreen" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div class="glass-hud rounded-3xl p-5 w-full text-center shadow-2xl border-2 border-amber-500/40">
+                <div class="inline-block px-3 py-1 rounded-full bg-red-600/25 border border-red-500/50 text-amber-300 text-[11px] font-black uppercase tracking-wider mb-2">
+                    СЕЛЬСКИЙ ТРЭШ-ХАСЛ 125cc
+                </div>
+                <h1 class="font-russo text-3xl text-white leading-tight mb-1.5">
+                    ПИТБАЙК <span class="text-amber-400">КИРИКИ</span>
+                </h1>
+                <p class="text-xs text-stone-200 leading-relaxed mb-4">
+                    Васян на питбайке «КИРИКИ» вваливает мимо пивных ларьков, полыхающих изб и бабок на обочине. Задирай на заднее под басы!
+                </p>
+
+                <div class="grid grid-cols-2 gap-2 text-left mb-4">
+                    <div class="bg-black/45 rounded-2xl p-2.5 border border-white/10">
+                        <div class="text-rose-400 font-black text-[11px] uppercase">ТОРМОЗ (Слева)</div>
+                        <div class="text-[11px] text-stone-300 leading-snug">Опускает переднее колесо, спасает от сальто</div>
+                    </div>
+                    <div class="bg-black/45 rounded-2xl p-2.5 border border-white/10">
+                        <div class="text-amber-400 font-black text-[11px] uppercase">ГАЗ (Справа)</div>
+                        <div class="text-[11px] text-stone-300 leading-snug">Подрывает питбайк в вилли и наваливает</div>
+                    </div>
+                </div>
+
+                <button id="startBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 active:scale-95 transition font-russo text-black text-xl tracking-wider shadow-[0_8px_25px_rgba(245,158,11,0.45)]">
+                    ДАТЬ ГАЗУ!
+                </button>
+                <div class="mt-2.5 text-[10px] text-stone-400">
+                    Загрузить оригинальный трек «Газява» можно кнопкой вверху справа
+                </div>
+            </div>
+        </div>
+
+        <!-- Экран краша -->
+        <div id="gameOverScreen" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+            <div class="glass-hud rounded-3xl p-5 w-full text-center shadow-2xl border-2 border-rose-500/50">
+                <div class="font-russo text-2xl text-rose-500 mb-1">ВАСЯН РАЗЛОЖИЛСЯ!</div>
+                <p id="crashReason" class="text-xs text-stone-300 mb-4">
+                    Перекрутил ручку газа и ушёл на спину
+                </p>
+
+                <div class="bg-black/50 rounded-2xl p-3.5 mb-4 border border-white/10 flex justify-around items-center">
+                    <div>
+                        <div class="text-[10px] uppercase text-stone-400 font-bold">За заезд</div>
+                        <div id="finalScore" class="font-russo text-2xl text-white tabular-nums">0</div>
+                    </div>
+                    <div class="h-8 w-[1px] bg-white/15"></div>
+                    <div>
+                        <div class="text-[10px] uppercase text-stone-400 font-bold">Рекорд села</div>
+                        <div id="finalHighScore" class="font-russo text-2xl text-amber-400 tabular-nums">0</div>
+                    </div>
+                </div>
+
+                <div id="newRecordBadge" class="hidden mb-3 py-1 px-3 rounded-xl bg-amber-500/25 border border-amber-400/50 text-amber-300 text-xs font-black uppercase">
+                    Новый рекорд деревни!
+                </div>
+
+                <button id="restartBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 active:scale-95 transition font-russo text-black text-xl tracking-wider shadow-[0_8px_25px_rgba(245,158,11,0.4)]">
+                    ЕЩЁ КРУГ
+                </button>
+            </div>
+        </div>
+
+        <audio id="customAudioPlayer" loop></audio>
+    </div>
+
+    <script>
+        /**
+         * TELEGRAM MINI APP SDK
+         */
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            if (tg.setHeaderColor) tg.setHeaderColor('#09090b');
+            if (tg.setBackgroundColor) tg.setBackgroundColor('#09090b');
+        }
+
+        function triggerHaptic(type, style) {
+            try {
+                if (!tg || !tg.HapticFeedback) return;
+                if (type === 'impact') tg.HapticFeedback.impactOccurred(style || 'medium');
+                else if (type === 'notification') tg.HapticFeedback.notificationOccurred(style || 'error');
+            } catch (e) {}
+        }
+
+        /**
+         * АУДИО-ДВИЖОК (Прямоток питбайка + жёсткий бас/фонк в духе "Газява" + MP3)
+         */
+        class PitbikeAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.isCustomTrackPlaying = false;
+                this.engineOsc1 = null;
+                this.engineOsc2 = null;
+                this.engineGain = null;
+                this.engineFilter = null;
+                this.beatTimer = null;
+                this.step = 0;
+                this.customAudio = document.getElementById('customAudioPlayer');
+            }
+
+            init() {
+                if (this.ctx) {
+                    if (this.ctx.state === 'suspended') this.ctx.resume();
+                    return;
+                }
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+
+                this.engineOsc1 = this.ctx.createOscillator();
+                this.engineOsc2 = this.ctx.createOscillator();
+                this.engineFilter = this.ctx.createBiquadFilter();
+                this.engineGain = this.ctx.createGain();
+
+                this.engineOsc1.type = 'sawtooth';
+                this.engineOsc2.type = 'square';
+                this.engineOsc1.frequency.value = 36;
+                this.engineOsc2.frequency.value = 18;
+
+                this.engineFilter.type = 'lowpass';
+                this.engineFilter.frequency.value = 210;
+                this.engineFilter.Q.value = 5.0;
+                this.engineGain.gain.value = 0.08;
+
+                this.engineOsc1.connect(this.engineFilter);
+                this.engineOsc2.connect(this.engineFilter);
+                this.engineFilter.connect(this.engineGain);
+                this.engineGain.connect(this.ctx.destination);
+
+                this.engineOsc1.start();
+                this.engineOsc2.start();
+                this.startBassBeat();
+            }
+
+            updateEngine(rpmRatio, isThrottle, isPlaying) {
+                if (!this.ctx || !this.engineGain) return;
+                if (this.isMuted || !isPlaying) {
+                    this.engineGain.gain.setTargetAtTime(0.001, this.ctx.currentTime, 0.06);
+                    return;
+                }
+                const baseFreq = 30 + rpmRatio * 92 + (isThrottle ? Math.sin(performance.now() * 0.06) * 4 : 0);
+                this.engineOsc1.frequency.setTargetAtTime(baseFreq, this.ctx.currentTime, 0.03);
+                this.engineOsc2.frequency.setTargetAtTime(baseFreq * 0.5, this.ctx.currentTime, 0.03);
+                this.engineFilter.frequency.setTargetAtTime(160 + rpmRatio * 520, this.ctx.currentTime, 0.04);
+                this.engineGain.gain.setTargetAtTime(isThrottle ? 0.14 : 0.06, this.ctx.currentTime, 0.04);
+            }
+
+            startBassBeat() {
+                if (this.beatTimer) clearInterval(this.beatTimer);
+                const stepMs = (60 / 138 / 4) * 1000;
+                const melody = [
+                    329.63, 0, 329.63, 392.00,
+                    329.63, 0, 493.88, 440.00,
+                    329.63, 0, 329.63, 293.66,
+                    329.63, 392.00, 440.00, 0
+                ];
+
+                this.beatTimer = setInterval(() => {
+                    if (this.isMuted || this.isCustomTrackPlaying || !this.ctx || this.ctx.state !== 'running') return;
+                    const s = this.step % 16;
+                    const now = this.ctx.currentTime;
+
+                    if (s === 0 || s === 4 || s === 8 || s === 12 || s === 14) {
+                        this.playKick(now, s === 0 || s === 8 ? 52 : 44);
+                    }
+                    if (s === 4 || s === 12) this.playSnare(now);
+                    if (s % 2 === 0) this.playHat(now, s % 4 === 2 ? 0.045 : 0.02);
+                    if (melody[s] > 0) this.playCowbell(now, melody[s]);
+
+                    this.step++;
+                }, stepMs);
+            }
+
+            playKick(time, freq) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(145, time);
+                osc.frequency.exponentialRampToValueAtTime(freq, time + 0.06);
+                osc.frequency.exponentialRampToValueAtTime(30, time + 0.3);
+                gain.gain.setValueAtTime(0.35, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.32);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(time);
+                osc.stop(time + 0.33);
+            }
+
+            playSnare(time) {
+                const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.12, this.ctx.sampleRate);
+                const d = buf.getChannelData(0);
+                for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+                const src = this.ctx.createBufferSource();
+                src.buffer = buf;
+                const flt = this.ctx.createBiquadFilter();
+                flt.type = 'highpass';
+                flt.frequency.value = 950;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.15, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
+                src.connect(flt);
+                flt.connect(gain);
+                gain.connect(this.ctx.destination);
+                src.start(time);
+            }
+
+            playHat(time, vol) {
+                const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.035, this.ctx.sampleRate);
+                const d = buf.getChannelData(0);
+                for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+                const src = this.ctx.createBufferSource();
+                src.buffer = buf;
+                const flt = this.ctx.createBiquadFilter();
+                flt.type = 'highpass';
+                flt.frequency.value = 6800;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.035);
+                src.connect(flt);
+                flt.connect(gain);
+                gain.connect(this.ctx.destination);
+                src.start(time);
+            }
+
+            playCowbell(time, freq) {
+                const o1 = this.ctx.createOscillator();
+                const o2 = this.ctx.createOscillator();
+                const flt = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+                o1.type = 'square';
+                o2.type = 'square';
+                o1.frequency.setValueAtTime(freq, time);
+                o2.frequency.setValueAtTime(freq * 1.48, time);
+                flt.type = 'bandpass';
+                flt.frequency.value = freq * 1.25;
+                flt.Q.value = 3.2;
+                gain.gain.setValueAtTime(0.085, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+                o1.connect(flt);
+                o2.connect(flt);
+                flt.connect(gain);
+                gain.connect(this.ctx.destination);
+                o1.start(time);
+                o2.start(time);
+                o1.stop(time + 0.16);
+                o2.stop(time + 0.16);
+            }
+
+            loadCustomFile(file) {
+                if (!file) return;
+                this.customAudio.src = URL.createObjectURL(file);
+                this.customAudio.volume = 0.85;
+                this.isCustomTrackPlaying = true;
+                if (!this.isMuted) this.customAudio.play().catch(() => {});
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isCustomTrackPlaying) {
+                    if (this.isMuted) this.customAudio.pause();
+                    else this.customAudio.play().catch(() => {});
+                }
+                return this.isMuted;
+            }
+        }
+
+        const audio = new PitbikeAudioEngine();
+
+        /**
+         * НАСТРОЙКА ХОЛСТА ПОД ВЕРТИКАЛЬНЫЙ ТЕЛЕФОН (9:16)
+         */
+        const viewportEl = document.getElementById('phoneViewport');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = 390;
+        let height = 844;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resizeCanvas() {
+            const rect = viewportEl.getBoundingClientRect();
+            width = rect.width;
+            height = rect.height;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        /**
+         * СОСТОЯНИЕ ИГРЫ И ГЕНЕРАЦИЯ СЕЛЬСКОГО ОКРУЖЕНИЯ
+         */
+        const state = {
+            mode: 'START',
+            score: 0,
+            highScore: parseInt(localStorage.getItem('pitbike_kiriki_record') || '0', 10),
+            combo: 1.0,
+            distance: 0,
+            speed: 0,
+            rpm: 0,
+            angle: 0,
+            angularVel: 0,
+            suspensionCompression: 0,
+            wheelRotation: 0,
+            isGas: false,
+            isBrake: false,
+            wasInWheelie: false,
+            cameraShake: 0,
+            particles: [],
+            scenery: {
+                clouds: [],
+                trees: [],
+                buildings: [], // Ларьки с пивом и горящие избы
+                babushkas: [], // Деревенские бабушки на обочине
+                poles: [],
+                puddles: [],
+                cracks: []
+            }
+        };
+
+        document.getElementById('highScoreDisplay').textContent = state.highScore.toLocaleString('ru-RU');
+
+        function initScenery() {
+            // Хмурые контрастные тучи с просветами заката
+            state.scenery.clouds = [];
+            for (let i = 0; i < 7; i++) {
+                state.scenery.clouds.push({
+                    x: i * 180 + Math.random() * 80,
+                    y: 55 + Math.random() * 140,
+                    scale: 0.8 + Math.random() * 0.9,
+                    speedFactor: 0.05 + Math.random() * 0.04
+                });
+            }
+
+            // Берёзы, тополя и заросли на заднем плане
+            state.scenery.trees = [];
+            for (let i = 0; i < 24; i++) {
+                state.scenery.trees.push({
+                    x: i * 110 + Math.random() * 45,
+                    type: Math.random() > 0.35 ? 'birch' : 'poplar',
+                    h: 115 + Math.random() * 75
+                });
+            }
+
+            // Объекты вдоль сельской улицы: ларьки с пивом и горящие дома!
+            state.scenery.buildings = [
+                { x: 140, kind: 'beer_kiosk', title: 'ПИВО 24', sub: 'РАЗЛИВНОЕ • ХОЛОДНОЕ', color: '#1d4ed8', accent: '#facc15' },
+                { x: 520, kind: 'burning_house', w: 155, h: 95, fireIntensity: 1.1 },
+                { x: 930, kind: 'beer_kiosk', title: 'ПИВБАР', sub: 'ЖИВОЕ • РЫБА • СУХАРИ', color: '#15803d', accent: '#fef08a' },
+                { x: 1320, kind: 'burning_house', w: 170, h: 105, fireIntensity: 1.3 },
+                { x: 1740, kind: 'beer_kiosk', title: 'ЛАРЁК', sub: 'ПИВО • СИГАРЕТЫ', color: '#991b1b', accent: '#fde047' },
+                { x: 2140, kind: 'burning_house', w: 150, h: 90, fireIntensity: 1.0 }
+            ];
+
+            // Бабушки на обочине
+            state.scenery.babushkas = [
+                { x: 260, scarfColor: '#b91c1c', coatColor: '#4c1d95', hasBag: true, waveOffset: 0.2 },
+                { x: 690, scarfColor: '#d97706', coatColor: '#1e3a8a', hasBag: false, waveOffset: 1.7 },
+                { x: 1060, scarfColor: '#047857', coatColor: '#7f1d1d', hasBag: true, waveOffset: 3.1 },
+                { x: 1490, scarfColor: '#be185d', coatColor: '#374151', hasBag: true, waveOffset: 4.5 },
+                { x: 1890, scarfColor: '#92400e', coatColor: '#065f46', hasBag: false, waveOffset: 2.3 }
+            ];
+
+            // Бетонные столбы ЛЭП
+            state.scenery.poles = [];
+            for (let i = 0; i < 10; i++) {
+                state.scenery.poles.push({ x: i * 280 });
+            }
+
+            // Лужи и трещины на разбитом сельском асфальте
+            state.scenery.puddles = [];
+            for (let i = 0; i < 10; i++) {
+                state.scenery.puddles.push({
+                    x: i * 260 + Math.random() * 90,
+                    w: 55 + Math.random() * 65,
+                    yOff: 16 + Math.random() * 34
+                });
+            }
+
+            state.scenery.cracks = [];
+            for (let i = 0; i < 24; i++) {
+                state.scenery.cracks.push({
+                    x: i * 110 + Math.random() * 40,
+                    yOff: 10 + Math.random() * 48,
+                    len: 20 + Math.random() * 35
+                });
+            }
+        }
+        initScenery();
+
+        function resetGame() {
+            state.mode = 'PLAYING';
+            state.score = 0;
+            state.combo = 1.0;
+            state.distance = 0;
+            state.speed = 190;
+            state.rpm = 0.25;
+            state.angle = 0.04;
+            state.angularVel = 0;
+            state.suspensionCompression = 0;
+            state.wasInWheelie = false;
+            state.cameraShake = 0;
+            state.particles = [];
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('balanceMeterWrap').style.opacity = '0';
+        }
+
+        function triggerCrash(reasonText) {
+            if (state.mode === 'GAMEOVER') return;
+            state.mode = 'GAMEOVER';
+            state.isGas = false;
+            state.isBrake = false;
+            state.cameraShake = 18;
+            triggerHaptic('notification', 'error');
+
+            const groundY = getGroundY();
+            const bikeX = getBikeScreenX();
+            for (let i = 0; i < 34; i++) {
+                state.particles.push({
+                    x: bikeX + (Math.random() - 0.3) * 80,
+                    y: groundY - 20,
+                    vx: (Math.random() - 0.3) * 320,
+                    vy: -Math.random() * 260 - 50,
+                    size: 3 + Math.random() * 6,
+                    alpha: 1,
+                    color: i % 2 === 0 ? '#f59e0b' : '#57534e',
+                    life: 0.65 + Math.random() * 0.45,
+                    type: 'spark'
+                });
+            }
+
+            const finalPts = Math.floor(state.score);
+            const isNewRecord = finalPts > state.highScore;
+            if (isNewRecord) {
+                state.highScore = finalPts;
+                localStorage.setItem('pitbike_kiriki_record', String(state.highScore));
+                document.getElementById('highScoreDisplay').textContent = state.highScore.toLocaleString('ru-RU');
+                document.getElementById('newRecordBadge').classList.remove('hidden');
+                triggerHaptic('notification', 'success');
+            } else {
+                document.getElementById('newRecordBadge').classList.add('hidden');
+            }
+
+            document.getElementById('crashReason').textContent = reasonText;
+            document.getElementById('finalScore').textContent = finalPts.toLocaleString('ru-RU');
+            document.getElementById('finalHighScore').textContent = state.highScore.toLocaleString('ru-RU');
+            document.getElementById('balanceMeterWrap').style.opacity = '0';
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        /**
+         * УПРАВЛЕНИЕ (Педали + тапы по экрану + клавиатура)
+         */
+        const gasBtn = document.getElementById('gasBtn');
+        const brakeBtn = document.getElementById('brakeBtn');
+
+        function setGas(active) {
+            state.isGas = active;
+            gasBtn.classList.toggle('active', active);
+            if (active && state.mode === 'PLAYING') audio.init();
+        }
+
+        function setBrake(active) {
+            state.isBrake = active;
+            brakeBtn.classList.toggle('active', active);
+        }
+
+        gasBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setGas(true); });
+        gasBtn.addEventListener('pointerup', (e) => { e.preventDefault(); setGas(false); });
+        gasBtn.addEventListener('pointerleave', () => setGas(false));
+        gasBtn.addEventListener('pointercancel', () => setGas(false));
+
+        brakeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setBrake(true); });
+        brakeBtn.addEventListener('pointerup', (e) => { e.preventDefault(); setBrake(false); });
+        brakeBtn.addEventListener('pointerleave', () => setBrake(false));
+        brakeBtn.addEventListener('pointercancel', () => setBrake(false));
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state.mode !== 'PLAYING') return;
+            const rect = viewportEl.getBoundingClientRect();
+            const relX = e.clientX - rect.left;
+            if (relX > width * 0.45) setGas(true);
+            else setBrake(true);
+        });
+        canvas.addEventListener('pointerup', (e) => {
+            const rect = viewportEl.getBoundingClientRect();
+            const relX = e.clientX - rect.left;
+            if (relX > width * 0.45) setGas(false);
+            else setBrake(false);
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyD' || e.code === 'ArrowRight') setGas(true);
+            if (e.code === 'ArrowDown' || e.code === 'KeyA' || e.code === 'ArrowLeft') setBrake(true);
+            if (e.code === 'Enter' && state.mode !== 'PLAYING') resetGame();
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyD' || e.code === 'ArrowRight') setGas(false);
+            if (e.code === 'ArrowDown' || e.code === 'KeyA' || e.code === 'ArrowLeft') setBrake(false);
+        });
+
+        document.getElementById('startBtn').addEventListener('click', () => {
+            audio.init();
+            triggerHaptic('impact', 'medium');
+            resetGame();
+        });
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            audio.init();
+            triggerHaptic('impact', 'medium');
+            resetGame();
+        });
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            audio.init();
+            const muted = audio.toggleMute();
+            document.getElementById('soundOnIcon').classList.toggle('hidden', muted);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', !muted);
+        });
+        document.getElementById('mp3Upload').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                audio.init();
+                audio.loadCustomFile(file);
+                document.getElementById('trackLabel').textContent = file.name.replace(/\.[^/.]+$/, "");
+                triggerHaptic('notification', 'success');
+            }
+        });
+
+        /**
+         * ГЕОМЕТРИЯ И ФИЗИКА
+         */
+        function getGroundY() {
+            // Дорога расположена так, чтобы крупный питбайк шикарно смотрелся над нижними педалями
+            return height * 0.72;
+        }
+
+        function getBikeScreenX() {
+            // Смещаем заднее колесо ближе к левому краю вертикального экрана, чтобы крупный питбайк целиком помещался в кадр
+            return width * 0.25;
+        }
+
+        function getBikeScale() {
+            // Крупный масштаб питбайка под ширину экрана телефона
+            return Math.max(1.18, Math.min(1.48, width / 290));
+        }
+
+        function updatePhysics(dt) {
+            if (state.cameraShake > 0) {
+                state.cameraShake = Math.max(0, state.cameraShake - dt * 50);
+            }
+
+            // Генерация дыма и огня от горящих изб на заднем плане
+            const buildingSpan = 2520;
+            const groundY = getGroundY();
+            state.scenery.buildings.forEach(b => {
+                if (b.kind !== 'burning_house') return;
+                const bx = ((b.x - state.distance * 0.58) % buildingSpan + buildingSpan) % buildingSpan - 220;
+                if (bx > -180 && bx < width + 180 && Math.random() < 0.65) {
+                    state.particles.push({
+                        x: bx + b.w * (0.2 + Math.random() * 0.6),
+                        y: groundY - b.h - 10,
+                        vx: -state.speed * 0.35 + (Math.random() - 0.5) * 35,
+                        vy: -65 - Math.random() * 75,
+                        size: 8 + Math.random() * 14,
+                        alpha: 0.72,
+                        color: Math.random() > 0.25 ? '#18181b' : '#f97316',
+                        life: 0.9 + Math.random() * 0.6,
+                        type: 'house_smoke'
+                    });
+                }
+            });
+
+            // Обновление всех частиц
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                if (p.type === 'spark') p.vy += 260 * dt;
+                if (p.type === 'house_smoke') p.size += 12 * dt;
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life);
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+
+            if (state.mode !== 'PLAYING') {
+                if (state.mode === 'START') {
+                    state.speed = 210;
+                    state.distance += state.speed * dt;
+                    state.wheelRotation += (state.speed * dt) / 22;
+                    state.angle = 0.05 + Math.sin(performance.now() * 0.004) * 0.02;
+                }
+                audio.updateEngine(0.22, false, false);
+                return;
+            }
+
+            const maxSpeed = 720;
+            const minSpeed = 145;
+
+            if (state.isGas) {
+                state.rpm = Math.min(1, state.rpm + dt * 2.5);
+                state.speed += (310 * (1.15 - state.speed / maxSpeed)) * dt;
+            } else {
+                state.rpm = Math.max(0.16, state.rpm - dt * 1.8);
+                state.speed -= 115 * dt;
+            }
+
+            if (state.isBrake) {
+                state.speed -= 290 * dt;
+            }
+
+            state.speed = Math.max(minSpeed, Math.min(maxSpeed, state.speed));
+            state.distance += state.speed * dt;
+            state.wheelRotation += (state.speed * dt) / 22;
+
+            // Физика вилли
+            const balancePoint = 0.92;
+            const maxSafeAngle = 1.42;
+            const gravityTorque = -Math.sin(balancePoint - state.angle) * 2.35;
+
+            let engineTorque = 0;
+            if (state.isGas) {
+                const powerBand = 1.16 - (state.speed / maxSpeed) * 0.44;
+                engineTorque = 2.68 * powerBand;
+            }
+
+            let brakeTorque = 0;
+            if (state.isBrake && state.angle > 0.02) {
+                brakeTorque = -4.75;
+            }
+
+            const bumpEffect = Math.sin(state.distance * 0.04) * 0.16;
+            const angularAcc = engineTorque + gravityTorque + brakeTorque + bumpEffect;
+            state.angularVel += angularAcc * dt;
+            state.angularVel *= Math.pow(0.16, dt);
+            state.angle += state.angularVel * dt;
+
+            if (state.angle <= 0) {
+                if (state.angle < -0.02 && state.angularVel < -1.1) {
+                    state.suspensionCompression = Math.min(12, Math.abs(state.angularVel) * 4.5);
+                    state.cameraShake = 6;
+                    triggerHaptic('impact', 'light');
+                }
+                state.angle = 0;
+                state.angularVel = 0;
+            }
+            state.suspensionCompression *= Math.pow(0.02, dt);
+
+            if (state.angle >= maxSafeAngle) {
+                triggerCrash('Васян перегазовал и опрокинул «КИРИКИ» на спину!');
+                return;
+            }
+
+            // Очки за вилли
+            const angleDeg = Math.round((state.angle * 180) / Math.PI);
+            const isWheelie = angleDeg >= 16;
+            const balanceWrap = document.getElementById('balanceMeterWrap');
+            const comboBadge = document.getElementById('comboBadge');
+
+            if (isWheelie) {
+                if (!state.wasInWheelie) triggerHaptic('impact', 'medium');
+                state.wasInWheelie = true;
+                balanceWrap.style.opacity = '1';
+
+                const inSweetSpot = angleDeg >= 45 && angleDeg <= 64;
+                const isDanger = angleDeg > 68;
+                state.combo = Math.min(5.0, state.combo + (inSweetSpot ? 0.58 : 0.24) * dt);
+
+                const ptsPerSec = (angleDeg * 1.5 + state.speed * 0.16) * state.combo;
+                state.score += ptsPerSec * dt;
+
+                const pct = Math.min(98, Math.max(2, (angleDeg / 82) * 100));
+                document.getElementById('balanceNeedle').style.left = pct + '%';
+
+                const statusText = document.getElementById('balanceStatusText');
+                if (isDanger) {
+                    statusText.textContent = 'ТОРМОЗИ! СЕЙЧАС ПЕРЕВЕРНЁШЬСЯ!';
+                    statusText.className = 'text-center text-xs font-black uppercase tracking-wider mt-1 text-rose-500 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]';
+                } else if (inSweetSpot) {
+                    statusText.textContent = 'КРАСАВА! БАЛАНС x' + state.combo.toFixed(1);
+                    statusText.className = 'text-center text-xs font-black uppercase tracking-wider mt-1 text-emerald-400 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]';
+                } else {
+                    statusText.textContent = 'ЗАДИРАЙ ВЫШЕ ДЛЯ КОМБО';
+                    statusText.className = 'text-center text-xs font-black uppercase tracking-wider mt-1 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]';
+                }
+
+                comboBadge.textContent = 'x' + state.combo.toFixed(1);
+                comboBadge.classList.remove('hidden');
+            } else {
+                state.wasInWheelie = false;
+                state.combo = Math.max(1.0, state.combo - dt * 1.5);
+                balanceWrap.style.opacity = '0';
+                comboBadge.classList.add('hidden');
+            }
+
+            // Пыль из-под колеса и отстрелы пламени/дыма из прямотока
+            const bikeX = getBikeScreenX();
+            const scale = getBikeScale();
+
+            if (Math.random() < (state.isGas ? 0.85 : 0.3)) {
+                state.particles.push({
+                    x: bikeX - 24 * scale,
+                    y: groundY - 4,
+                    vx: -state.speed * 0.48 - Math.random() * 80,
+                    vy: -12 - Math.random() * 40,
+                    size: 4 + Math.random() * 6,
+                    alpha: 0.55,
+                    color: '#a8a29e',
+                    life: 0.4 + Math.random() * 0.2,
+                    type: 'dust'
+                });
+            }
+
+            if (state.isGas && Math.random() < 0.75) {
+                const exX = bikeX - Math.cos(state.angle) * 26 * scale - Math.sin(state.angle) * 35 * scale;
+                const exY = groundY - 22 * scale + Math.sin(state.angle) * 26 * scale - Math.cos(state.angle) * 35 * scale;
+                const isBackfire = state.rpm > 0.82 && Math.random() < 0.28;
+                state.particles.push({
+                    x: exX,
+                    y: exY,
+                    vx: -state.speed * 0.35 - 70,
+                    vy: -20 - Math.random() * 25,
+                    size: isBackfire ? 7 + Math.random() * 5 : 4 + Math.random() * 4,
+                    alpha: isBackfire ? 0.95 : 0.45,
+                    color: isBackfire ? '#fb923c' : '#e7e5e4',
+                    life: isBackfire ? 0.14 : 0.38,
+                    type: 'exhaust'
+                });
+            }
+
+            document.getElementById('scoreDisplay').textContent = Math.floor(state.score).toLocaleString('ru-RU');
+            document.getElementById('speedDisplay').textContent = Math.round(state.speed * 0.14);
+            document.getElementById('angleDisplay').textContent = angleDeg;
+
+            audio.updateEngine(state.rpm, state.isGas, true);
+        }
+
+        /**
+         * ОТРИСОВКА ВЫРВИГЛАЗНО-РЕАЛИСТИЧНОЙ СЕЛЬСКОЙ УЛИЦЫ
+         */
+        function drawScene() {
+            const groundY = getGroundY();
+            const now = performance.now();
+            const shakeX = state.cameraShake ? (Math.random() - 0.5) * state.cameraShake : 0;
+            const shakeY = state.cameraShake ? (Math.random() - 0.5) * state.cameraShake : 0;
+
+            ctx.save();
+            ctx.translate(shakeX, shakeY);
+
+            // 1. Драматичное вырвиглазное небо (контрастный закат сквозь свинцовые тучи)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+            skyGrad.addColorStop(0, '#0f172a');
+            skyGrad.addColorStop(0.32, '#334155');
+            skyGrad.addColorStop(0.65, '#b45309');
+            skyGrad.addColorStop(0.88, '#f97316');
+            skyGrad.addColorStop(1, '#fde047');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, groundY);
+
+            // Яркое слепящее солнце у горизонта
+            const sunX = width * 0.72;
+            const sunY = groundY * 0.62;
+            const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 170);
+            sunGlow.addColorStop(0, '#ffffff');
+            sunGlow.addColorStop(0.18, 'rgba(253, 224, 71, 0.85)');
+            sunGlow.addColorStop(0.5, 'rgba(234, 88, 12, 0.35)');
+            sunGlow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+            ctx.fillStyle = sunGlow;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 170, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Объёмные грозовые/закатные облака
+            state.scenery.clouds.forEach(c => {
+                const cx = ((c.x - state.distance * c.speedFactor) % (width + 360) + (width + 360)) % (width + 360) - 180;
+                ctx.fillStyle = 'rgba(30, 41, 59, 0.55)';
+                ctx.beginPath();
+                ctx.ellipse(cx, c.y, 85 * c.scale, 22 * c.scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(251, 146, 60, 0.25)';
+                ctx.beginPath();
+                ctx.ellipse(cx + 12, c.y + 8 * c.scale, 75 * c.scale, 10 * c.scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 2. Дальний лес и холмы
+            ctx.fillStyle = '#1a241b';
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            for (let x = 0; x <= width + 40; x += 40) {
+                const h = Math.sin((x + state.distance * 0.1) * 0.006) * 28 + 56;
+                ctx.lineTo(x, groundY - h);
+            }
+            ctx.lineTo(width, groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            // 3. Берёзы и тополя вдоль улицы (параллакс 0.36)
+            const treeSpan = 2640;
+            state.scenery.trees.forEach(t => {
+                const tx = ((t.x - state.distance * 0.36) % treeSpan + treeSpan) % treeSpan - 100;
+                if (tx < -90 || tx > width + 90) return;
+
+                if (t.type === 'birch') {
+                    ctx.fillStyle = '#f5f5f4';
+                    ctx.fillRect(tx - 3.5, groundY - t.h, 7, t.h);
+                    ctx.fillStyle = '#1c1917';
+                    ctx.fillRect(tx - 3.5, groundY - t.h * 0.72, 5, 2.5);
+                    ctx.fillRect(tx, groundY - t.h * 0.48, 3.5, 2.5);
+                    ctx.fillRect(tx - 2.5, groundY - t.h * 0.24, 4.5, 2.5);
+
+                    ctx.fillStyle = '#365314';
+                    ctx.beginPath();
+                    ctx.arc(tx, groundY - t.h + 15, 28, 0, Math.PI * 2);
+                    ctx.arc(tx - 15, groundY - t.h + 32, 22, 0, Math.PI * 2);
+                    ctx.arc(tx + 15, groundY - t.h + 30, 23, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#3f2e21';
+                    ctx.fillRect(tx - 4, groundY - t.h, 8, t.h);
+                    ctx.fillStyle = '#1e3a29';
+                    ctx.beginPath();
+                    ctx.ellipse(tx, groundY - t.h * 0.62, 18, t.h * 0.45, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // 4. ЛАРЬКИ С ПИВОМ И ГОРЯЩИЕ ДОМА НА ЗАДНЕМ ПЛАНЕ (параллакс 0.58)
+            const buildingSpan = 2520;
+            state.scenery.buildings.forEach(b => {
+                const bx = ((b.x - state.distance * 0.58) % buildingSpan + buildingSpan) % buildingSpan - 220;
+                if (bx < -220 || bx > width + 220) return;
+
+                if (b.kind === 'beer_kiosk') {
+                    drawBeerKiosk(bx, groundY - 12, b);
+                } else if (b.kind === 'burning_house') {
+                    drawBurningHouse(bx, groundY - 12, b, now);
+                }
+            });
+
+            // 5. Дымы и искры (позади переднего плана)
+            state.particles.forEach(p => {
+                if (p.type !== 'house_smoke') return;
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 6. Покосившийся деревянный забор и заросли крапивы/борщевика (параллакс 0.78)
+            const fenceStep = 24;
+            const fenceOffset = (state.distance * 0.78) % fenceStep;
+            const fenceBaseY = groundY - 10;
+            ctx.fillStyle = '#453222';
+            ctx.fillRect(0, fenceBaseY - 26, width, 3);
+            ctx.fillRect(0, fenceBaseY - 11, width, 3);
+
+            for (let fx = -fenceOffset; fx < width + fenceStep; fx += fenceStep) {
+                const tilt = Math.sin((fx + state.distance * 0.78) * 0.05) * 0.14;
+                ctx.save();
+                ctx.translate(fx, fenceBaseY);
+                ctx.rotate(tilt);
+                ctx.fillStyle = '#5c432d';
+                ctx.fillRect(-3.5, -34, 7, 34);
+                ctx.fillStyle = 'rgba(255,255,255,0.09)';
+                ctx.fillRect(-3.5, -34, 2, 34);
+                ctx.restore();
+            }
+
+            // 7. ДЕРЕВЕНСКИЕ БАБУШКИ НА ОБОЧИНЕ (параллакс 0.84)
+            const babushkaSpan = 2200;
+            state.scenery.babushkas.forEach(bab => {
+                const bx = ((bab.x - state.distance * 0.84) % babushkaSpan + babushkaSpan) % babushkaSpan - 120;
+                if (bx < -80 || bx > width + 80) return;
+                drawBabushka(bx, groundY - 6, bab, now);
+            });
+
+            // 8. Бетонные столбы с проводами (параллакс 0.9)
+            const poleSpan = 2800;
+            let prevPole = null;
+            state.scenery.poles.forEach(p => {
+                const px = ((p.x - state.distance * 0.9) % poleSpan + poleSpan) % poleSpan - 150;
+                const topY = groundY - 220;
+                if (px > -160 && px < width + 160) {
+                    // Бетонный столб с текстурой
+                    ctx.fillStyle = '#78716c';
+                    ctx.fillRect(px - 4.5, topY, 9, 214);
+                    ctx.fillStyle = '#57534e';
+                    ctx.fillRect(px + 1, topY, 3.5, 214);
+                    // Траверса и изоляторы
+                    ctx.fillStyle = '#292524';
+                    ctx.fillRect(px - 18, topY + 12, 36, 4);
+                    ctx.fillStyle = '#e7e5e4';
+                    ctx.fillRect(px - 15, topY + 7, 4, 5);
+                    ctx.fillRect(px + 11, topY + 7, 4, 5);
+                }
+                if (prevPole && Math.abs(px - prevPole.x) < 350) {
+                    ctx.strokeStyle = 'rgba(15, 15, 18, 0.75)';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(prevPole.x, prevPole.y + 12);
+                    ctx.quadraticCurveTo((prevPole.x + px) * 0.5, prevPole.y + 42, px, topY + 12);
+                    ctx.stroke();
+                }
+                prevPole = { x: px, y: topY };
+            });
+
+            // 9. РЕАЛИСТИЧНЫЙ РАЗБИТЫЙ СЕЛЬСКИЙ АСФАЛЬТ, ГРЯЗНАЯ ОБОЧИНА И ЛУЖИ
+            // Грязь и трава на обочине
+            ctx.fillStyle = '#3f4d28';
+            ctx.fillRect(0, groundY - 12, width, 8);
+            ctx.fillStyle = '#5c4734';
+            ctx.fillRect(0, groundY - 5, width, 7);
+
+            // Асфальтовое полотно
+            const roadGrad = ctx.createLinearGradient(0, groundY, 0, height);
+            roadGrad.addColorStop(0, '#52525b');
+            roadGrad.addColorStop(0.25, '#3f3f46');
+            roadGrad.addColorStop(0.7, '#27272a');
+            roadGrad.addColorStop(1, '#18181b');
+            ctx.fillStyle = roadGrad;
+            ctx.fillRect(0, groundY, width, height - groundY);
+
+            // Кромка разрушенного асфальта
+            ctx.fillStyle = '#71717a';
+            ctx.fillRect(0, groundY, width, 3);
+
+            // Трещины на асфальте
+            const crackSpan = 2640;
+            ctx.strokeStyle = '#18181b';
+            ctx.lineWidth = 2;
+            state.scenery.cracks.forEach(c => {
+                const cx = ((c.x - state.distance) % crackSpan + crackSpan) % crackSpan - 60;
+                if (cx < -60 || cx > width + 60) return;
+                ctx.beginPath();
+                ctx.moveTo(cx, groundY + c.yOff);
+                ctx.lineTo(cx + c.len * 0.5, groundY + c.yOff + 4);
+                ctx.lineTo(cx + c.len, groundY + c.yOff - 2);
+                ctx.stroke();
+            });
+
+            // Лужи с отражением закатного неба
+            const puddleSpan = 2600;
+            state.scenery.puddles.forEach(p => {
+                const px = ((p.x - state.distance) % puddleSpan + puddleSpan) % puddleSpan - 100;
+                if (px < -100 || px > width + 100) return;
+                ctx.fillStyle = '#292524';
+                ctx.beginPath();
+                ctx.ellipse(px, groundY + p.yOff, p.w * 0.54, 7.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(251, 146, 60, 0.42)';
+                ctx.beginPath();
+                ctx.ellipse(px, groundY + p.yOff, p.w * 0.48, 5.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 10. Частицы пыли, огня прямотока и искр
+            state.particles.forEach(p => {
+                if (p.type === 'house_smoke') return;
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 11. КРУПНЫЙ ПИТБАЙК «КИРИКИ» И ВАСЯН В ШАПКЕ «ВАСЬ»
+            drawPitbikeAndRider(getBikeScreenX(), groundY);
+
+            ctx.restore();
+        }
+
+        /**
+         * Отрисовка советского/деревенского ларька с пивом
+         */
+        function drawBeerKiosk(x, y, b) {
+            const w = 152;
+            const h = 104;
+
+            // Корпус киоска (металл/сайдинг)
+            ctx.fillStyle = '#e5e7eb';
+            ctx.fillRect(x, y - h, w, h);
+
+            // Нижняя цветная панель
+            ctx.fillStyle = b.color;
+            ctx.fillRect(x, y - 46, w, 46);
+
+            // Горизонтальные полосы профнастила
+            ctx.fillStyle = 'rgba(0,0,0,0.12)';
+            for (let py = y - h + 6; py < y; py += 7) {
+                ctx.fillRect(x, py, w, 1.5);
+            }
+
+            // Козырёк и большая вывеска «ПИВО»
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(x - 6, y - h - 24, w + 12, 26);
+            ctx.strokeStyle = b.accent;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x - 5, y - h - 23, w + 10, 24);
+
+            ctx.fillStyle = b.accent;
+            ctx.font = '900 15px "Russo One", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(b.title, x + w * 0.5, y - h - 6);
+
+            // Подпись под козырьком
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 8px "Inter", sans-serif';
+            ctx.fillText(b.sub, x + w * 0.5, y - 33);
+
+            // Окошко выдачи с решёткой и бутылками пива на витрине
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(x + 16, y - h + 14, 72, 40);
+            ctx.strokeStyle = '#9ca3af';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 16, y - h + 14, 72, 40);
+
+            // Бутылки и полторашки на витрине
+            const bottleColors = ['#d97706', '#16a34a', '#b45309', '#eab308', '#15803d'];
+            for (let i = 0; i < 5; i++) {
+                ctx.fillStyle = bottleColors[i];
+                ctx.fillRect(x + 24 + i * 12, y - h + 36, 6, 16);
+                ctx.fillRect(x + 25.5 + i * 12, y - h + 31, 3, 5);
+            }
+
+            // Стоящий рядом холодильник с напитками
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(x + 100, y - h + 16, 40, 84);
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(x + 104, y - h + 28, 32, 62);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(x + 100, y - h + 16, 40, 10);
+        }
+
+        /**
+         * Отрисовка горящего деревенского дома с динамическим пламенем
+         */
+        function drawBurningHouse(x, y, b, now) {
+            const w = b.w;
+            const h = b.h;
+
+            // Обугленный сруб избы
+            ctx.fillStyle = '#452715';
+            ctx.fillRect(x, y - h, w, h);
+
+            // Тёмные подпалины от огня
+            ctx.fillStyle = 'rgba(10, 8, 6, 0.55)';
+            ctx.fillRect(x + 10, y - h, w - 20, h * 0.65);
+
+            // Крыша избы
+            ctx.fillStyle = '#291d16';
+            ctx.beginPath();
+            ctx.moveTo(x - 12, y - h);
+            ctx.lineTo(x + w * 0.5, y - h - 42);
+            ctx.lineTo(x + w + 12, y - h);
+            ctx.closePath();
+            ctx.fill();
+
+            // Языки пламени из крыши (анимированные)
+            for (let i = 0; i < 6; i++) {
+                const fx = x + 18 + i * ((w - 36) / 5);
+                const fy = y - h - 12 - Math.sin((i / 5) * Math.PI) * 22;
+                const flicker = Math.sin(now * 0.018 + i * 1.7) * 12 + 34 * b.fireIntensity;
+
+                // Внешнее оранжевое пламя
+                ctx.fillStyle = '#ea580c';
+                ctx.beginPath();
+                ctx.moveTo(fx - 14, fy + 6);
+                ctx.quadraticCurveTo(fx - 4, fy - flicker, fx + 3, fy - flicker - 8);
+                ctx.quadraticCurveTo(fx + 12, fy - flicker * 0.5, fx + 14, fy + 6);
+                ctx.closePath();
+                ctx.fill();
+
+                // Внутреннее ярко-жёлтое ядро огня
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.moveTo(fx - 7, fy + 5);
+                ctx.quadraticCurveTo(fx, fy - flicker * 0.65, fx + 7, fy + 5);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Полыхающие окна избы
+            const winPositions = [x + 22, x + w - 50];
+            winPositions.forEach((wx, idx) => {
+                const wy = y - h + 24;
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(wx, wy, 28, 32);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(wx + 4, wy + 5, 20, 22);
+
+                // Огонь вырывается из окна наружу
+                const winFlame = Math.sin(now * 0.022 + idx * 2.5) * 7 + 18;
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+                ctx.beginPath();
+                ctx.moveTo(wx, wy + 12);
+                ctx.quadraticCurveTo(wx + 14, wy - winFlame, wx + 28, wy + 12);
+                ctx.fill();
+
+                // Обгоревшая рама
+                ctx.strokeStyle = '#1c1917';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(wx, wy, 28, 32);
+            });
+        }
+
+        /**
+         * Отрисовка деревенской бабушки на обочине
+         */
+        function drawBabushka(x, y, bab, now) {
+            const bob = Math.abs(Math.sin(now * 0.008 + bab.waveOffset)) * 2;
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Тень
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 14, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Валенки / галоши
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(-7, -12, 6, 12);
+            ctx.fillRect(2, -12, 6, 12);
+
+            // Длинная деревенская юбка / халат
+            ctx.fillStyle = bab.coatColor;
+            ctx.beginPath();
+            ctx.moveTo(-12, -10);
+            ctx.lineTo(-9, -46 + bob);
+            ctx.lineTo(10, -46 + bob);
+            ctx.lineTo(14, -10);
+            ctx.closePath();
+            ctx.fill();
+
+            // Цветочный узор / фартук
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillRect(-5, -36 + bob, 11, 24);
+
+            // Голова и платок
+            const headY = -54 + bob;
+            ctx.fillStyle = bab.scarfColor;
+            ctx.beginPath();
+            ctx.arc(0, headY, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+            // Концы платка на груди
+            ctx.beginPath();
+            ctx.moveTo(-8, headY + 4);
+            ctx.lineTo(0, headY + 16);
+            ctx.lineTo(8, headY + 4);
+            ctx.fill();
+
+            // Лицо бабушки (смотрит на пролетающий питбайк)
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(-2, headY, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Клюка (трость) или авоська с продуктами
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-11, -28 + bob);
+            ctx.lineTo(-14, 0);
+            ctx.stroke();
+
+            if (bab.hasBag) {
+                ctx.fillStyle = '#eab308';
+                ctx.fillRect(8, -22 + bob, 11, 14);
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * Отрисовка крупного питбайка с надписью «КИРИКИ» и парня в шапке «ВАСЬ»
+         */
+        function drawPitbikeAndRider(rearWheelX, groundY) {
+            const scale = getBikeScale();
+            const wheelRadius = 22 * scale;
+            const rearHubY = groundY - wheelRadius;
+
+            ctx.save();
+            ctx.translate(rearWheelX, rearHubY);
+
+            // Тень под мотоциклом
+            const shadowStretch = (62 + Math.cos(state.angle) * 42) * scale;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+            ctx.beginPath();
+            ctx.ellipse(shadowStretch * 0.52, wheelRadius - 1, shadowStretch, 7 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Поворот в вилли вокруг оси заднего колеса
+            ctx.rotate(-state.angle);
+            ctx.scale(scale, scale);
+
+            const wheelbase = 98;
+            const frontHubX = wheelbase;
+            const frontHubY = state.suspensionCompression * 0.6;
+
+            // --- КОЛЁСА С ТОРМОЗНЫМИ ДИСКАМИ И ЗВЕЗДОЙ ---
+            drawDetailedWheel(0, 0, 22, state.wheelRotation, true);
+            drawDetailedWheel(frontHubX, frontHubY, 22, state.wheelRotation, false);
+
+            // --- ПРИВОДНАЯ ЦЕПЬ И МАЯТНИК ---
+            ctx.strokeStyle = '#27272a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, -8);
+            ctx.lineTo(36, -15);
+            ctx.moveTo(0, 8);
+            ctx.lineTo(36, -9);
+            ctx.stroke();
+
+            // Алюминиевый маятник
+            ctx.strokeStyle = '#d4d4d8';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(36, -14);
+            ctx.stroke();
+
+            // Моноамортизатор (жёлтая пружина)
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(22, -10);
+            ctx.lineTo(38, -36);
+            ctx.stroke();
+
+            // --- ПЕРЕДНЯЯ ВИЛКА ПЕРЕВЁРНУТОГО ТИПА ---
+            const forkTopX = wheelbase - 26;
+            const forkTopY = -60 + state.suspensionCompression;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(frontHubX, frontHubY);
+            ctx.lineTo(forkTopX, forkTopY);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#f4f4f5';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(frontHubX, frontHubY);
+            ctx.lineTo(frontHubX - 10, frontHubY - 24);
+            ctx.stroke();
+
+            // --- ДВИГАТЕЛЬ 125cc И ПРЯМОТОК ---
+            ctx.fillStyle = '#3f3f46';
+            ctx.beginPath();
+            ctx.roundRect(26, -28, 28, 22, 4);
+            ctx.fill();
+
+            // Цилиндр
+            ctx.fillStyle = '#18181b';
+            ctx.beginPath();
+            ctx.moveTo(44, -26);
+            ctx.lineTo(59, -39);
+            ctx.lineTo(68, -32);
+            ctx.lineTo(53, -19);
+            ctx.closePath();
+            ctx.fill();
+
+            // Выхлопная труба
+            ctx.strokeStyle = '#a1a1aa';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(57, -23);
+            ctx.quadraticCurveTo(46, -8, 10, -28);
+            ctx.lineTo(-16, -38);
+            ctx.stroke();
+
+            // Банка глушителя FMF-стиль
+            ctx.fillStyle = '#18181b';
+            ctx.save();
+            ctx.translate(-8, -34);
+            ctx.rotate(-0.34);
+            ctx.roundRect(-16, -5.5, 28, 11, 2.5);
+            ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-10, -4, 14, 8);
+            ctx.restore();
+
+            // --- ПЛАСТИК ПИТБАЙКА С НАДПИСЬЮ «КИРИКИ» ---
+            // Сиденье
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.moveTo(3, -38);
+            ctx.lineTo(50, -45);
+            ctx.lineTo(54, -37);
+            ctx.lineTo(5, -31);
+            ctx.closePath();
+            ctx.fill();
+
+            // Заднее крыло
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(6, -37);
+            ctx.lineTo(-26, -46);
+            ctx.lineTo(-22, -39);
+            ctx.lineTo(6, -32);
+            ctx.closePath();
+            ctx.fill();
+
+            // Крупный боковой обтекатель бака (красно-чёрный агрессивный пластик)
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(14, -34);
+            ctx.lineTo(72, -52);
+            ctx.lineTo(68, -30);
+            ctx.lineTo(12, -23);
+            ctx.closePath();
+            ctx.fill();
+
+            // Контрастная чёрная подложка под наклейку «КИРИКИ»
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.moveTo(18, -33);
+            ctx.lineTo(66, -47);
+            ctx.lineTo(63, -33);
+            ctx.lineTo(16, -25);
+            ctx.closePath();
+            ctx.fill();
+
+            // ЧЁТКАЯ НАДПИСЬ «КИРИКИ» НА БОКОВИНЕ ПИТБАЙКА
+            ctx.save();
+            ctx.translate(41, -35);
+            ctx.rotate(-0.24);
+            ctx.fillStyle = '#facc15';
+            ctx.font = '900 10.5px "Russo One", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('КИРИКИ', 0, 0);
+            ctx.restore();
+
+            // Переднее крыло
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(forkTopX + 2, forkTopY + 13);
+            ctx.quadraticCurveTo(frontHubX + 10, forkTopY + 6, frontHubX + 22, forkTopY + 17);
+            ctx.lineTo(forkTopX + 2, forkTopY + 19);
+            ctx.closePath();
+            ctx.fill();
+
+            // Руль с подушкой
+            const barX = forkTopX - 2;
+            const barY = forkTopY - 13;
+            ctx.strokeStyle = '#18181b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(forkTopX, forkTopY);
+            ctx.lineTo(barX, barY);
+            ctx.stroke();
+
+            // --- ДЕРЕВЕНСКИЙ ПАРЕНЬ В ОЛИМПИЙКЕ И ШАПКЕ «ВАСЬ» ---
+            const riderLean = -0.1 - state.angle * 0.24;
+            const hipX = 23;
+            const hipY = -41;
+
+            // Нога в спортивных штанах с тремя белыми полосками
+            const footPegX = 35;
+            const footPegY = -12;
+            const kneeX = 52;
+            const kneeY = -30;
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 10.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(hipX, hipY);
+            ctx.lineTo(kneeX, kneeY);
+            ctx.lineTo(footPegX, footPegY);
+            ctx.stroke();
+
+            // Лампасы
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(hipX + 1, hipY - 2);
+            ctx.lineTo(kneeX + 2.5, kneeY - 1);
+            ctx.lineTo(footPegX + 2.5, footPegY);
+            ctx.stroke();
+
+            // Кроссовок
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(footPegX - 4, footPegY - 3, 15, 6.5, 2);
+            ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(footPegX - 1, footPegY - 1.5, 7, 2);
+
+            // Торс парня (олимпийка Adidas-стиль)
+            ctx.save();
+            ctx.translate(hipX, hipY);
+            ctx.rotate(riderLean);
+
+            const shoulderX = 12;
+            const shoulderY = -36;
+
+            ctx.strokeStyle = '#1d4ed8'; // синяя олимпийка
+            ctx.lineWidth = 15;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(shoulderX, shoulderY);
+            ctx.stroke();
+
+            // Белая вставка на груди
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 15.2;
+            ctx.beginPath();
+            ctx.moveTo(6, -18);
+            ctx.lineTo(10, -30);
+            ctx.stroke();
+
+            // ГОЛОВА И КРУПНАЯ ШАПКА «ВАСЬ»
+            const headX = shoulderX + 4;
+            const headY = shoulderY - 14;
+
+            // Лицо
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(headX, headY, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Вязаная шапка с широким отворотом
+            ctx.fillStyle = '#18181b';
+            ctx.beginPath();
+            ctx.arc(headX, headY - 2, 10.5, Math.PI * 0.92, Math.PI * 0.08);
+            ctx.fill();
+
+            // Отворот шапки на лбу
+            ctx.fillStyle = '#27272a';
+            ctx.beginPath();
+            ctx.roundRect(headX - 10, headY - 8.5, 21, 7.5, 2.5);
+            ctx.fill();
+
+            // ЧЁТКАЯ БЕЛАЯ НАДПИСЬ «ВАСЬ» НА ШАПКЕ
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 6.5px "Russo One", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('ВАСЬ', headX + 1.5, headY - 4.7);
+
+            ctx.restore();
+
+            // Рука с полосками олимпийки держится за руль
+            const worldShoulderX = hipX + Math.cos(riderLean) * 12 - Math.sin(riderLean) * (-36);
+            const worldShoulderY = hipY + Math.sin(riderLean) * 12 + Math.cos(riderLean) * (-36);
+            const elbowX = (worldShoulderX + barX) * 0.5 - 3;
+            const elbowY = (worldShoulderY + barY) * 0.5 + 6;
+
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 7.5;
+            ctx.beginPath();
+            ctx.moveTo(worldShoulderX, worldShoulderY);
+            ctx.lineTo(elbowX, elbowY);
+            ctx.lineTo(barX, barY);
+            ctx.stroke();
+
+            // Белая полоска вдоль рукава
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(worldShoulderX, worldShoulderY - 2);
+            ctx.lineTo(elbowX, elbowY - 2);
+            ctx.lineTo(barX, barY - 2);
+            ctx.stroke();
+
+            // Кулак на руле
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(barX, barY, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawDetailedWheel(x, y, r, rot, isRear) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+
+            // Шашки кроссовой резины
+            ctx.fillStyle = '#09090b';
+            const knobs = 16;
+            for (let i = 0; i < knobs; i++) {
+                const a = (i / knobs) * Math.PI * 2;
+                ctx.save();
+                ctx.rotate(a);
+                ctx.fillRect(-2.3, -r - 2.6, 4.6, 3.6);
+                ctx.restore();
+            }
+
+            // Покрышка
+            ctx.fillStyle = '#18181b';
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Обод
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Просвет внутри колеса
+            ctx.fillStyle = '#52525b';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Спицы
+            ctx.strokeStyle = '#e4e4e7';
+            ctx.lineWidth = 1.3;
+            for (let i = 0; i < 10; i++) {
+                const a = (i / 10) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6);
+                ctx.stroke();
+            }
+
+            // Лепестковый тормозной диск / ведомая звезда
+            ctx.strokeStyle = '#a1a1aa';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * (isRear ? 0.44 : 0.38), 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Красная анодированная ступица
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        /**
+         * ГЛАВНЫЙ ЦИКЛ
+         */
+        let lastTime = performance.now();
+
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            updatePhysics(dt);
+            drawScene();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
